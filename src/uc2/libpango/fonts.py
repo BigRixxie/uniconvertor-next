@@ -67,11 +67,20 @@ def find_font_family(family=None):
     return family, FAMILIES_DICT[family]
 
 
+def get_regular_face(faces):
+    """
+    Order of faces depends on installed fonts: the first one can be
+    Condensed or ExtraLight.
+    """
+    for face in ('Regular', 'Normal', 'Book', 'Roman'):
+        if face in faces:
+            return face
+    return faces[0]
+
+
 def find_font_and_face(family=None):
     family, faces = find_font_family(family)
-    a, b = 'Regular', 'Normal'
-    font_face = a if a in faces else b if b in faces else faces[0]
-    return family, font_face
+    return family, get_regular_face(faces)
 
 
 # ---Font sampling

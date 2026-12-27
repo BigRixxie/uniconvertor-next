@@ -38,6 +38,8 @@ UniConvertor 2.0rc5.
   files without a placeable header were stretched to A4.
 - XAR: conversion of gradients to SVG, gradients with RGB and CMYK colors to
   PDF.
+- Text of regular weight was drawn with a condensed or extra light face, if the
+  font has no face named Regular, for example with all DejaVu fonts installed.
 - FIG: conversion of files with text to SVG.
 - SKP: conversion to other palette formats.
 - CPL: spot colors. JCW: conversion of colors, names with padding.

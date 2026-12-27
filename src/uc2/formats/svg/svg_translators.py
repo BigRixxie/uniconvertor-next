@@ -446,7 +446,7 @@ class SVG_to_SK2_Translator(object):
             font_face = 'Regular'
             faces = libpango.get_fonts()[1][font_family]
             if font_face not in faces:
-                font_face = faces[0]
+                font_face = libpango.get_regular_face(faces)
 
             bold = italic = False
             if style['font-style'] in ('italic', 'oblique'):

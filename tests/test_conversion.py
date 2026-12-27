@@ -25,6 +25,14 @@ def test_svg_to_pdf_keeps_vectors(convert, tmp_path):
     assert b'/Subtype /Image' not in data  # nothing is rasterized
 
 
+@pytest.mark.parametrize('faces,expected', [
+    (['ExtraLight', 'Condensed', 'Book', 'Bold'], 'Book'),
+    (['Light', 'Regular', 'Book'], 'Regular'), (['Medium'], 'Medium')])
+def test_regular_face(faces, expected):
+    from uc2 import libpango
+    assert libpango.get_regular_face(faces) == expected
+
+
 def test_svg_to_fig_keeps_vectors(convert, tmp_path):
     lines = convert(SHAPES, tmp_path / 'a.fig').decode().splitlines()
     assert lines[0].startswith('#FIG 3.2')
