@@ -109,5 +109,6 @@ find "$root" -type d -exec chmod 755 {} +
 find "$root" -type f -exec chmod 644 {} +
 chmod 755 "$root"/usr/bin/* "$root"/DEBIAN/{postinst,prerm}
 find "$root" -newermt "@$SOURCE_DATE_EPOCH" -exec touch -hd "@$SOURCE_DATE_EPOCH" {} +
-deb=$out/uniconvertor-next_${deb_version}_$(dpkg --print-architecture).deb
+# GitHub does not keep "~" in names of files
+deb=$out/uniconvertor-next-$version-$ID$VERSION_ID-$(dpkg --print-architecture).deb
 dpkg-deb --root-owner-group -Zxz --build "$root" "$deb"
