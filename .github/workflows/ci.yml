@@ -8,7 +8,7 @@ permissions:
   contents: read
 
 jobs:
-  test:
+  linux:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     strategy:
@@ -46,3 +46,70 @@ jobs:
         with:
           name: dist-python${{ matrix.python }}
           path: dist/*
+
+  macos:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: System libraries
+        run: |
+          brew install pkgconf cairo pango little-cms2 imagemagick
+          brew install --cask --fontdir=/Library/Fonts font-dejavu
+      - name: Build and install wheel
+        run: |
+          python -m pip install build
+          python -m build --wheel
+          python -m pip install "$(ls dist/*.whl)[test]"
+      # reference files were made with fontconfig fonts
+      - name: Tests
+        run: python -m pytest -n auto
+        env:
+          PANGOCAIRO_BACKEND: fc
+      # native fonts are used here
+      - name: Command line
+        run: |
+          uniconvertor --parts
+          uniconvertor tests/data/shapes.svg shapes.pdf
+          uniconvertor tests/data/shapes.svg shapes.fig
+          uniconvertor tests/data/text.svg text.pdf
+          head -c 5 text.pdf | grep -q '%PDF-'
+          head -c 8 shapes.fig | grep -q '#FIG 3.2'
+
+  # Python of MSYS2, not of python.org
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: msys2 {0}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          update: true
+          pacboy: >-
+            gcc:p pkgconf:p cairo:p pango:p lcms2:p imagemagick:p
+            ttf-dejavu:p python:p python-pip:p python-build:p
+            python-setuptools:p python-cairo:p python-pillow:p
+            python-reportlab:p python-pytest:p python-pytest-xdist:p
+      - name: Build and install wheel
+        run: |
+          python -m build --wheel --no-isolation
+          python -m pip install --break-system-packages --no-deps dist/*.whl
+      - name: Tests
+        run: python -m pytest -n auto
+        env:
+          PANGOCAIRO_BACKEND: fc
+      - name: Command line
+        run: |
+          uniconvertor --parts
+          uniconvertor tests/data/shapes.svg shapes.pdf
+          uniconvertor tests/data/shapes.svg shapes.fig
+          uniconvertor tests/data/text.svg text.pdf
+          head -c 5 text.pdf | grep -q '%PDF-'
+          head -c 8 shapes.fig | grep -q '#FIG 3.2'

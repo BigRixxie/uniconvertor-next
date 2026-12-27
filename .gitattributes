@@ -1,0 +1,2 @@
+# Files are compared byte by byte
+tests/data/** -text
