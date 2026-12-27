@@ -27,10 +27,15 @@ def test_export(convert, tmp_path, name):
     result = convert(os.path.join(DATA, base + '.svg'),
                      tmp_path / ('%s.svg.%s' % (base, ext)))
     # glyph outlines slightly depend on FreeType and Pango versions
-    if base == 'text' and ext in ('cmx', 'dst', 'png'):
+    # On Windows glyphs are drawn 10 times larger and scaled down, so the
+    # outlines are not rounded in the same way: up to 1 point is allowed.
+    is_scaled = base == 'text' and os.name == 'nt'
+    if base == 'text' and ext in ('cmx', 'dst', 'png') or \
+            is_scaled and ext in ('cgm', 'plt'):
         assert abs(len(result) / len(read(name)) - 1) < 0.1
         return
-    assert_same(ext, read(name), result, 2e-2 if base == 'text' else 1e-4)
+    assert_same(ext, read(name), result, 2e-2 if base == 'text' else 1e-4,
+                1.0 if is_scaled else 0.0)
 
 
 @pytest.mark.parametrize('name', names('import', '*.svg'))

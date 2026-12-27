@@ -55,7 +55,7 @@ PREPARE = {'pdf': pdf_streams, 'svg': svg_text, 'sk2': sk2_text,
            'sk': sk_text, 'sk1': sk_text}
 
 
-def assert_same(ext, reference, result, tolerance=TOLERANCE):
+def assert_same(ext, reference, result, tolerance=TOLERANCE, absolute=0.0):
     if ext == 'png':
         images = [Image.open(io.BytesIO(item)).convert('RGBA')
                   for item in (reference, result)]
@@ -83,4 +83,4 @@ def assert_same(ext, reference, result, tolerance=TOLERANCE):
     assert first == second
     for one, two in zip(*[NUMBER.findall(item) for item in texts]):
         one, two = float(one), float(two)
-        assert abs(one - two) <= tolerance * max(1.0, abs(one))
+        assert abs(one - two) <= max(absolute, tolerance * max(1.0, abs(one)))
