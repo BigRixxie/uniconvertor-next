@@ -31,14 +31,18 @@ def test_export(convert, tmp_path, name):
     # glyph outlines slightly depend on FreeType and Pango versions
     # On Windows glyphs are drawn 10 times larger and scaled down, so the
     # outlines are not rounded in the same way. The same scaling on Linux
-    # moves them by 0.94 points. Pango 1.57 moves them by 0.3 points.
-    other_glyphs = base == 'text' and (os.name == 'nt' or PANGO >= (1, 57))
+    # moves them by 0.94 points.
+    # Ubuntu 26.04 (Pango 1.57, FreeType 2.14): 38 of 40 letters are the same,
+    # the tail of bold "ą" is 1.55 points shorter and of "ę" 0.94.
+    shift = 0.0
+    if base == 'text':
+        shift = 1.5 if os.name == 'nt' else 1.6 if PANGO >= (1, 57) else 0.0
     if base == 'text' and ext in ('cmx', 'dst', 'png') or \
-            other_glyphs and ext in ('cgm', 'plt'):
+            shift and ext in ('cgm', 'plt'):
         assert abs(len(result) / len(read(name)) - 1) < 0.1
         return
     assert_same(ext, read(name), result, 2e-2 if base == 'text' else 1e-4,
-                1.5 if other_glyphs else 0.0)
+                shift)
 
 
 @pytest.mark.parametrize('name', names('import', '*.svg'))
