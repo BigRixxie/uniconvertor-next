@@ -15,17 +15,21 @@
 #  You should have received a copy of the GNU Affero General Public License
 #  along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
+import logging
 import math
 from copy import deepcopy
 
 from uc2.formats.cdr import cdr_const as const
-from uc2.formats.cdr.cdr_const import CDR6, CDR7, CDR8, CDR9, CDR12, CDR13
+from uc2.formats.cdr.cdr_const import CDR6, CDR7, CDR8, CDR9, CDR12, \
+    CDR15, CDR16, CDR_X3_LAYOUT, CDR_ZIP_VERSIONS
 from uc2.formats.cdr.cdr_utils import parse_matrix, parse_size_value, \
     parse_cdr_color
 from uc2.formats.riff.model import RiffList, RiffObject
 from uc2.sk2const import NODE_CUSP, NODE_SMOOTH, NODE_SYMMETRICAL, \
     CURVE_CLOSED, CURVE_OPENED
-from uc2.utils import dword2py_int, long2py_float, word2py_int
+from uc2.utils import dword2py_int, long2py_float, word2py_int, double2py_float
+
+LOG = logging.getLogger(__name__)
 
 CDR_RECTANGLE = 1
 CDR_ELLIPSE = 2
@@ -65,6 +69,8 @@ def parse_trafo(obj):
             obj.fill_id = data[item[1] + 8:item[1] + 12].hex()
         elif item[0] == const.DATA_STLT:
             obj.style_id = data[item[1] + 8:item[1] + 12].hex()
+        elif item[0] == const.DATA_LENS:
+            LOG.warning('CDR transparency and lenses are not supported')
 
     obj.trafo = obj.trfd.trafo
 
@@ -77,6 +83,10 @@ def parse_rectangle(obj):
     for item in obj.loda.data_list:
         if item[0] == const.DATA_COORDS:
             offset = item[1]
+
+    if obj.version in (CDR15, CDR16):
+        parse_scaled_rectangle(obj, data[offset:offset + 128])
+        return
 
     # Rectangle size
     w = parse_size_value(data[offset:offset + 4])
@@ -94,6 +104,22 @@ def parse_rectangle(obj):
         r4 = parse_size_value(data[offset + 20:offset + 24])
         obj.loda.cache_fields.append((offset + 16, 16, 'radiuses of angles'))
     obj.radiuses = [r1, r2, r3, r4]
+
+
+def parse_scaled_rectangle(obj, data):
+    """
+    Rectangle record since X5: size and scale as doubles, then four corners
+    of 24 bytes each: absolute radius flag, radius, corner type.
+    """
+    w, h, scale_x, scale_y = [double2py_float(data[i:i + 8]) * k
+                              for i, k in ((0, const.cdrunit_to_pt),
+                                           (8, const.cdrunit_to_pt),
+                                           (16, 1.0), (24, 1.0))]
+    obj.rect_size = [w * scale_x, h * scale_y]
+    # shortcut: meaning of radius is not proven, needs a sample file
+    obj.radiuses = [0.0, 0.0, 0.0, 0.0]
+    if any(double2py_float(data[i:i + 8]) for i in range(40, 128, 24)):
+        LOG.warning('Rounded corners of CDR rectangle are not supported')
 
 
 def parse_ellipse(obj):
@@ -122,7 +148,7 @@ def parse_polygon(obj):
     data = obj.loda.chunk
     offset = 112
     if obj.version == CDR6: offset = 100
-    if obj.version == CDR13: offset = 104
+    if obj.version in CDR_X3_LAYOUT: offset = 104
 
     # Polygon angles
     obj.plg_num = dword2py_int(data[offset:offset + 4])
@@ -201,7 +227,16 @@ def parse_curve(obj):
 def parse_text(obj): pass
 
 
-def parse_image(obj): pass
+def parse_image(obj):
+    obj.image_id = None
+    if obj.version not in CDR_ZIP_VERSIONS:
+        return
+    for argtype, offset in obj.loda.data_list:
+        if argtype == const.DATA_COORDS:
+            data = obj.loda.chunk[offset + 8:offset + 60]
+            obj.image_points = [parse_size_value(data[i:i + 4])
+                                for i in range(0, 16, 4)]
+            obj.image_id = data[48:52]
 
 
 ##############################################
@@ -341,7 +376,7 @@ class CdrPolygon(CdrGraphObj):
         data = self.loda.chunk
         offset = 112
         if self.version == CDR6: offset = 100
-        if self.version == CDR13: offset = 104
+        if self.version in CDR_X3_LAYOUT: offset = 104
 
         # Polygon angles
         self.plg_num = dword2py_int(data[offset:offset + 4])
@@ -606,7 +641,7 @@ class CdrLayer(RiffList):
             zero = b'\x00'
             self.layer_name = data.rstrip(zero).decode(
                 self.config.system_encoding)
-            if self.version in [CDR12, CDR13]:
+            if self.version in [CDR12] + CDR_X3_LAYOUT:
                 self.layer_name = (data.rstrip(zero) + zero).decode('utf-16')
             self.loda.cache_fields.append((offset, len(data), 'layer name'))
         except (UnicodeError, UnboundLocalError):
@@ -658,7 +693,7 @@ class CdrDocList(RiffList):
         offset = 12
         if self.version == CDR7: offset = 8
         if self.version == CDR6: offset = 36
-        if self.version == CDR13: offset = 20
+        if self.version in CDR_X3_LAYOUT: offset = 20
         self.page_width = parse_size_value(data[offset:offset + 4])
         mcfg.cache_fields.append((offset, 4, 'page width'))
         self.page_height = parse_size_value(data[offset + 4:offset + 8])
@@ -723,6 +758,21 @@ class CdrBMPStorage(RiffObject):
         name = 'Bitmap'
         return (True, name, str(self.chunk_size))
 
+    def update(self):
+        self.image_id = self.chunk[8:12]
+        # Color bitmap can be followed by its mask
+        self.bitmaps = []
+        pos = 48
+        while self.chunk[pos:pos + 2] == b'RI':
+            size = dword2py_int(self.chunk[pos + 2:pos + 6])
+            if size < const.RI_HEADER_SIZE:
+                break
+            self.bitmaps.append(self.chunk[pos:pos + size])
+            pos += size
+
+    def translate(self, translator):
+        translator.add_bitmap(self)
+
 
 class CdrFontProperty(RiffObject):
     """
@@ -784,7 +834,7 @@ class CdrFillProperty(RiffObject):
         self.cache_fields.append((8, 4, 'fill id'))
 
         offset = 12
-        if self.version == CDR13: offset += 8
+        if self.version in CDR_X3_LAYOUT: offset += 8
         self.fill_type = self.chunk[offset]
 
         self.cache_fields.append((offset, 1, 'fill type'))
@@ -794,12 +844,12 @@ class CdrFillProperty(RiffObject):
             return
 
         offset = 16
-        if self.version == CDR13: offset = 35
+        if self.version in CDR_X3_LAYOUT: offset = 35
         self.color_space_type = self.chunk[offset]
         self.cache_fields.append((offset, 1, 'color space type'))
 
         offset = 24
-        if self.version == CDR13: offset = 43
+        if self.version in CDR_X3_LAYOUT: offset = 43
 
         self.fill_color = parse_cdr_color(self.color_space_type,
                                           self.chunk[offset:offset + 4])
@@ -837,13 +887,23 @@ class CdrOutlineProperty(RiffObject):
         offset = 28
         dash_offset = 104
 
-        if self.version == CDR13:
+        if self.version in CDR_X3_LAYOUT:
             ls_offset = 24
             lc_offset = 26
             ct_offset = 28
             lw_offset = 30
-            offset = 40
-            dash_offset = 116
+            # Tagged sections: id, size, data. Outline is the section 1, in X3
+            # its data starts at 24.
+            start = 4
+            while dword2py_int(data[start:start + 4]) != 1:
+                start += 8 + dword2py_int(data[start + 4:start + 8])
+            start -= 16
+            ls_offset += start
+            lc_offset += start
+            ct_offset += start
+            lw_offset += start
+            offset = 40 + start
+            dash_offset = 116 + start
 
         self.stroke_spec = data[ls_offset]
         self.cache_fields.append((ls_offset + 8, 1, 'outline specification'))
@@ -950,10 +1010,62 @@ class CdrTrafoProperty(RiffObject):
 
         # transformation matrix processing
         start = 32 + 8
-        if self.version == CDR13: start += 8
+        if self.version in CDR_X3_LAYOUT: start += 8
         data = self.chunk[start:start + 48]
         self.cache_fields.append((start, 48, 'trafo matrix'))
         self.trafo = parse_matrix(data)
+
+
+class CdrStyleTable(RiffObject):
+    """
+    The class represents CDR style table. Fill and outline of an object
+    can be defined by style only.
+    """
+
+    def __init__(self, chunk):
+        RiffObject.__init__(self, chunk)
+
+    def resolve(self):
+        return (True, 'StyleTable', str(self.chunk_size))
+
+    def read_refs(self, pos, record_size):
+        num = dword2py_int(self.chunk[pos:pos + 4])
+        end = pos + 4 + num * record_size
+        if end > len(self.chunk):
+            return {}, len(self.chunk)
+        return {self.chunk[i:i + 4]: self.chunk[i + 8:i + 12].hex()
+                for i in range(pos + 4, end, record_size)}, end
+
+    def update(self):
+        self.fills = {}
+        self.outlines = {}
+        self.styles_start = len(self.chunk)
+        if self.version in CDR_ZIP_VERSIONS:
+            self.fills, pos = self.read_refs(12, 60)
+            self.outlines, self.styles_start = self.read_refs(pos, 12)
+
+    def get_style(self, style_id):
+        """
+        Returns fill id and outline id of the style. Style records follow
+        tables of variable size, so the record is found by its id and
+        accepted only if both references are valid.
+        """
+        key = bytes.fromhex(style_id)
+        data = self.chunk
+        pos = data.find(key, self.styles_start)
+        while pos >= 0:
+            name_size = data[pos + 16:pos + 20]
+            if len(name_size) < 4:
+                break
+            refs = pos + 20 + 2 * dword2py_int(name_size)
+            fill, outline = data[refs:refs + 4], data[refs + 4:refs + 8]
+            if fill in self.fills and outline in self.outlines:
+                return self.fills[fill], self.outlines[outline]
+            pos = data.find(key, pos + 1)
+        return None, None
+
+    def translate(self, translator):
+        translator.style_table = self
 
 
 generic_dict = {
@@ -964,6 +1076,7 @@ generic_dict = {
     b'obj ': CdrUniObject,
     b'bmp ': CdrBMPStorage,
     b'font': CdrFontProperty,
+    b'stlt': CdrStyleTable,
     b'fild': CdrFillProperty,
     b'fill': CdrFillProperty,
     b'outl': CdrOutlineProperty,

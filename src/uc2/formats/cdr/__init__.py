@@ -15,6 +15,9 @@
 #  You should have received a copy of the GNU Affero General Public License
 #  along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
+import zipfile
+import zlib
+
 from uc2 import uc2const
 from uc2.formats.cdr import cdr_const
 from uc2.formats.cdr.cdr_presenter import CDR_Presenter
@@ -55,10 +58,28 @@ def cdr_saver(sk2_doc, filename=None, fileptr=None,
         sk2_doc.save(filename, fileptr)
 
 
+def is_zipped_cdr(fileptr):
+    try:
+        with zipfile.ZipFile(fileptr) as archive:
+            names = archive.namelist()
+            for name in (cdr_const.ZIP_RIFF_DATA, cdr_const.ZIP_ROOT):
+                if name in names:
+                    with archive.open(name) as riff:
+                        header = riff.read(12)
+                    return header[:4] == cdr_const.RIFF_ID and \
+                        header[8:] in cdr_const.CDR_ZIP_VERSIONS
+    except (zipfile.BadZipFile, zlib.error, EOFError, RuntimeError,
+            NotImplementedError):
+        pass
+    return False
+
+
 def check_cdr(path):
     fileptr = get_fileptr(path)
-    header = fileptr.read(12)
-    fileptr.close()
+    with fileptr:
+        header = fileptr.read(12)
+        if header[:4] == cdr_const.ZIP_ID:
+            return is_zipped_cdr(fileptr)
     if not header[:4] == cdr_const.RIFF_ID:
         return False
     if header[8:] in cdr_const.CDR_VERSIONS:

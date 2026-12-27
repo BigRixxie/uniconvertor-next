@@ -15,10 +15,17 @@
 #  You should have received a copy of the GNU Affero General Public License
 #  along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
+import logging
 from copy import deepcopy
 
+from PIL import Image
+
+from uc2 import libgeom, sk2const
 from uc2.formats.sk2 import sk2_model
 from uc2.sk2const import FILL_EVENODD, FILL_SOLID, STROKE_MIDDLE
+from uc2.utils import dword2py_int
+
+LOG = logging.getLogger(__name__)
 
 
 class CDR_to_SK2_Translator:
@@ -37,6 +44,8 @@ class CDR_to_SK2_Translator:
         self.stroke_props = {}
         self.fill_props = {}
         self.font_props = {}
+        self.bitmaps = {}
+        self.style_table = None
         self.parent_stack = []
 
         self.default_style = [deepcopy(sk2_doc.config.default_fill),
@@ -146,23 +155,25 @@ class CDR_to_SK2_Translator:
         if not group.childs:
             self.methods.delete_object(group)
 
+    def get_style(self, obj):
+        fill_id, outl_id = obj.fill_id, obj.outl_id
+        if obj.style_id is not None and self.style_table:
+            style_fill, style_outl = self.style_table.get_style(obj.style_id)
+            if fill_id is None:
+                fill_id = style_fill
+            if outl_id is None:
+                outl_id = style_outl
+        if obj.style_id is not None and fill_id is None and outl_id is None:
+            return [[], deepcopy(self.pdxf_doc.config.default_stroke), [], []]
+        return [self.get_fill_prop(fill_id), self.get_stroke_prop(outl_id),
+                [], []]
+
     def create_curve(self, obj):
         config = self.pdxf_doc.config
         parent = self.parent_stack[-1]
         paths = deepcopy(obj.paths)
         trafo = deepcopy(obj.trafo)
-        if not obj.style_id is None and obj.fill_id is None and obj.outl_id is None:
-            style = [[], deepcopy(config.default_stroke), [], []]
-        else:
-            if obj.fill_id is None:
-                fill = []
-            else:
-                fill = self.get_fill_prop(obj.fill_id)
-            if obj.outl_id is None:
-                stroke = []
-            else:
-                stroke = self.get_stroke_prop(obj.outl_id)
-            style = [fill, stroke, [], []]
+        style = self.get_style(obj)
         curve = sk2_model.Curve(config, parent, paths, trafo, style)
         self.methods.append_object(curve, parent)
 
@@ -179,31 +190,69 @@ class CDR_to_SK2_Translator:
         radiuses = [r1 / mr, r2 / mr, r3 / mr, r4 / mr]
 
         trafo = deepcopy(obj.trafo)
-        if not obj.style_id is None and obj.fill_id is None and obj.outl_id is None:
-            style = [[], deepcopy(config.default_stroke), [], []]
-        else:
-            if obj.fill_id is None:
-                fill = []
-            else:
-                fill = self.get_fill_prop(obj.fill_id)
-            if obj.outl_id is None:
-                stroke = []
-            else:
-                stroke = self.get_stroke_prop(obj.outl_id)
-            style = [fill, stroke, [], []]
+        style = self.get_style(obj)
 
         rect = sk2_model.Rectangle(config, parent, [x, y, w, h], trafo, style,
                                    radiuses)
         self.methods.append_object(rect, parent)
 
     def create_ellipse(self, obj):
-        pass
+        parent = self.parent_stack[-1]
+        w, h = obj.ellipse_size
+        rect = [min(w, 0.0), min(h, 0.0), abs(w), abs(h)]
+        start, end, pie = obj.ellipse_angles
+        circle_type = sk2const.ARC_CHORD
+        if start != end:
+            circle_type = sk2const.ARC_PIE_SLICE if pie else sk2const.ARC_ARC
+        ellipse = sk2_model.Circle(self.pdxf_doc.config, parent, rect,
+                                   start, end, circle_type,
+                                   self.get_style(obj))
+        ellipse.trafo = libgeom.multiply_trafo(ellipse.trafo, obj.trafo)
+        self.methods.append_object(ellipse, parent)
 
     def create_polygon(self, obj):
-        pass
+        self.skip('polygon')
+
+    def add_bitmap(self, obj):
+        self.bitmaps[obj.image_id] = obj.bitmaps
 
     def create_image(self, obj):
-        pass
+        images = [self.get_image(item)
+                  for item in self.bitmaps.get(obj.image_id, [])[:2]]
+        if not images or images[0] is None or images[0].mode != 'RGB':
+            self.skip('image')
+            return
+        alpha = images[1] if len(images) > 1 else None
+        if alpha is not None and \
+                (alpha.mode != 'L' or alpha.size != images[0].size):
+            alpha = None
+
+        parent = self.parent_stack[-1]
+        x0, y0, x1, y1 = obj.image_points
+        w, h = images[0].size
+        trafo = [abs(x1 - x0) / w, 0.0, 0.0, abs(y1 - y0) / h,
+                 min(x0, x1), min(y0, y1)]
+        pixmap = sk2_model.Pixmap(self.pdxf_doc.config, parent)
+        pixmap.handler.load_from_images(self.pdxf_doc.cms, images[0], alpha)
+        pixmap.trafo = libgeom.multiply_trafo(trafo, obj.trafo)
+        self.methods.append_object(pixmap, parent)
+
+    def get_image(self, data):
+        """
+        Bitmap record has BMP like structure: rows go from bottom to top
+        """
+        start = dword2py_int(data[10:14])
+        w, h, _planes, bpp, stride = [dword2py_int(data[i:i + 4])
+                                      for i in range(22, 42, 4)]
+        mode, raw = {24: ('RGB', 'BGR'), 8: ('L', 'L')}.get(bpp, (None, None))
+        if not mode or not w or not h or stride < w * bpp // 8 or \
+                len(data) - start < stride * h:
+            return None
+        return Image.frombytes(mode, (w, h), data[start:start + stride * h],
+                               'raw', raw, stride, -1)
 
     def create_text(self, obj):
-        pass
+        self.skip('text')
+
+    def skip(self, name):
+        LOG.warning('CDR %s is not supported, the object is skipped', name)

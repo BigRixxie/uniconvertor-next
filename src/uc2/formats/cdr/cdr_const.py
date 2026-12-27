@@ -18,6 +18,18 @@
 from uc2 import uc2const
 
 RIFF_ID = b'RIFF'
+ZIP_ID = b'PK\x03\x04'
+
+# X4 and X5 keep the whole document in one file. X6 keeps there references
+# to other files.
+ZIP_RIFF_DATA = 'content/riffData.cdr'
+ZIP_ROOT = 'content/root.dat'
+ZIP_FILE_LIST = 'content/dataFileList.dat'
+ZIP_DATA_DIR = 'content/data/'
+# Limit for unpacked file, protects from ZIP bombs
+ZIP_MAX_SIZE = 1024 ** 3
+
+RI_HEADER_SIZE = 78
 
 CDR5 = b'CDR5'
 CDR6 = b'CDR6'
@@ -28,8 +40,15 @@ CDR10 = b'CDRA'
 CDR11 = b'CDRB'
 CDR12 = b'CDRC'
 CDR13 = b'CDRD'
+CDR14 = b'CDRE'
+CDR15 = b'CDRF'
+CDR16 = b'CDRG'
 
 CDR_VERSIONS = [CDR6, CDR7, CDR8, CDR9, CDR10, CDR11, CDR12, CDR13, ]
+# X4, X5 and X6 are ZIP archives
+CDR_ZIP_VERSIONS = [CDR14, CDR15, CDR16]
+# Versions which share the record layout introduced in X3
+CDR_X3_LAYOUT = [CDR13] + CDR_ZIP_VERSIONS
 cdrunit_to_pt = uc2const.mm_to_pt / 10000.0
 
 DATA_OUTL = 10  # 0xa

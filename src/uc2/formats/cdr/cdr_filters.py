@@ -15,9 +15,15 @@
 #  You should have received a copy of the GNU Affero General Public License
 #  along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
+import io
+import struct
+import zipfile
+import zlib
+
 from uc2 import _, events
 from uc2.utils import get_chunk_size, dword2py_int, py_int2dword
 from uc2.formats.riff import model
+from uc2.formats.cdr import cdr_const
 from uc2.formats.cdr.cdr_model import generic_dict
 from uc2.formats.generic_filters import AbstractLoader, AbstractSaver
 
@@ -39,7 +45,39 @@ class CDR_Loader(AbstractLoader):
 
     def do_load(self):
         self.parent_stack = []
-        self.model = self.parse_file(self.fileptr)
+        self.streams = []
+        header = self.fileptr.read(4)
+        self.fileptr.seek(0)
+        if header == cdr_const.ZIP_ID:
+            fileptr = io.BytesIO(self.unpack())
+            self.file_size = len(fileptr.getvalue())
+            self.model = self.parse_file(fileptr)
+        else:
+            self.model = self.parse_file(self.fileptr)
+
+    def unpack(self):
+        with zipfile.ZipFile(self.fileptr) as archive:
+            def read(name):
+                if archive.getinfo(name).file_size > cdr_const.ZIP_MAX_SIZE:
+                    raise ValueError('Too large file in CDR archive: ' + name)
+                return archive.read(name)
+
+            if cdr_const.ZIP_ROOT not in archive.namelist():
+                return read(cdr_const.ZIP_RIFF_DATA)
+            names = read(cdr_const.ZIP_FILE_LIST).decode('utf-8').split()
+            self.streams = [read(cdr_const.ZIP_DATA_DIR + name)
+                            for name in names]
+            return read(cdr_const.ZIP_ROOT)
+
+    def resolve_chunk(self, chunk):
+        """
+        X6 record is a reference: file number, size and offset. The data
+        follows the size if there is no file.
+        """
+        number, size, offset = struct.unpack('<iII', chunk[:12])
+        if number < 0:
+            return chunk[8:8 + size]
+        return self.streams[number][offset:offset + size]
 
     def report_position(self, position):
         if 100.0 * (position - self.file_position) / self.file_size > 3.0:
@@ -52,6 +90,10 @@ class CDR_Loader(AbstractLoader):
         position += self.stream_size * position / self.stream_decompr_size
         self.report_position(position)
 
+    def read_data(self, fileptr, size):
+        rest = max(0, self.file_size - fileptr.tell())
+        return fileptr.read(max(0, min(size, rest)))
+
     def parse_file(self, fileptr):
         identifier = fileptr.read(4)
         size_field = fileptr.read(4)
@@ -61,7 +103,8 @@ class CDR_Loader(AbstractLoader):
         obj = model.RiffRootList(identifier + size_field + list_identifier)
 
         size = get_chunk_size(size_field)
-        while fileptr.tell() < size + 8:
+        # Size can be wrong if the file is truncated
+        while fileptr.tell() < min(size + 8, self.file_size):
             ret = self.parse_stream(fileptr)
             obj.childs.append(ret)
 
@@ -97,7 +140,7 @@ class CDR_Loader(AbstractLoader):
             fileptr.seek(offset)
             self.stream_start = offset
             self.stream_size = get_chunk_size(size_field)
-            chunk = fileptr.read(size - 4)
+            chunk = self.read_data(fileptr, size - 4)
             return self.parse_cmpr_list(identifier + size_field + \
                                         list_identifier + chunk)
 
@@ -108,7 +151,7 @@ class CDR_Loader(AbstractLoader):
             ret = self.parse_stream(fileptr)
             if ret is None:
                 fileptr.seek(offset)
-                chunk = fileptr.read(size - 4)
+                chunk = self.read_data(fileptr, size - 4)
                 return model.RiffUnparsedList(identifier + size_field + \
                                               list_identifier + chunk)
             else:
@@ -121,18 +164,21 @@ class CDR_Loader(AbstractLoader):
             return None
         size_field = fileptr.read(4)
         size = get_chunk_size(size_field)
-        chunk = fileptr.read(size)
+        chunk = self.read_data(fileptr, size)
         self.report_position(fileptr.tell())
+        if self.streams:
+            chunk = self.resolve_chunk(chunk)
+            size_field = py_int2dword(len(chunk))
         class_ = self.get_class(identifier)
         return class_(identifier + size_field + chunk)
 
     def parse_cmpr_list(self, buff):
         obj = model.RiffCmprList(buff)
-        import io, zlib
         compressedsize = dword2py_int(buff[12:16])
 
         decomp = zlib.decompressobj()
-        uncompresseddata = decomp.decompress(buff[36:])
+        uncompresseddata = decomp.decompress(buff[36:],
+                                             cdr_const.ZIP_MAX_SIZE)
 
         blocksizesdata = zlib.decompress(buff[36 + compressedsize:])
         blocksizes = []
@@ -163,6 +209,13 @@ class CDR_Loader(AbstractLoader):
         if size & 1: size += 1
 
         offset = stream.tell()
+
+        if list_identifier == b'stlt' and \
+                self.version in cdr_const.CDR_ZIP_VERSIONS:
+            # This list has raw data instead of chunks
+            chunk = stream.read(size - 4)
+            return self.get_class(list_identifier)(
+                list_identifier + size_field + chunk)
 
         class_ = self.get_class(identifier, list_identifier)
         obj = class_(identifier + size_field + list_identifier)
