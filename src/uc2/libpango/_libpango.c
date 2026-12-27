@@ -20,13 +20,23 @@
 #include <pango/pango.h>
 #include <pango/pangocairo.h>
 #include <cairo.h>
-#include <pycairo.h>
+#include <py3cairo.h>
+#include "../capsule.h"
 
-static Pycairo_CAPI_t *Pycairo_CAPI;
+UC2_CAPSULE(pycontext, PangoContext *, g_object_unref)
+UC2_CAPSULE(pylayout, PangoLayout *, g_object_unref)
+UC2_CAPSULE(pyfontdesc, PangoFontDescription *, pango_font_description_free)
+
+/* PyList_Append() does not take ownership of the item */
+static void
+append_steal(PyObject *list, PyObject *item) {
+	PyList_Append(list, item);
+	Py_DECREF(item);
+}
 
 static PyObject *
 pango_GetVersion(PyObject *self, PyObject *args) {
-	return PyString_FromString(pango_version_string());
+	return PyUnicode_FromString(pango_version_string());
 }
 
 static PyObject *
@@ -97,8 +107,7 @@ pango_CreateContext(PyObject *self, PyObject *args) {
 
 	pcctx = pango_cairo_create_context(ctx);
 
-	return Py_BuildValue("O",
-			PyCObject_FromVoidPtr((void *) pcctx, (void *) g_object_unref));
+	return pycontext_new(pcctx);
 }
 
 static PyObject *
@@ -115,8 +124,7 @@ pango_CreateLayout(PyObject *self, PyObject *args) {
 	ctx = context->ctx;
 	layout = pango_cairo_create_layout(ctx);
 
-	return Py_BuildValue("O",
-			PyCObject_FromVoidPtr((void *) layout, (void *) g_object_unref));
+	return pylayout_new(layout);
 }
 
 static PyObject *
@@ -131,34 +139,34 @@ pango_CreateFontDescription(PyObject *self, PyObject *args) {
 
 	fd = pango_font_description_from_string(description);
 
-	return Py_BuildValue("O",
-			PyCObject_FromVoidPtr((void *) fd,
-					(void *) pango_font_description_free));
+	return pyfontdesc_new(fd);
 }
 
 static PyObject *
 pango_SetLayoutWidth(PyObject *self, PyObject *args) {
 
 	int width;
-	void *LayoutObj;
+	PyObject *LayoutObj;
 	PangoLayout *layout;
 
 	if (!PyArg_ParseTuple(args, "Oi", &LayoutObj, &width)) {
 		return NULL;
 	}
 
-	layout = PyCObject_AsVoidPtr(LayoutObj);
+	layout = pylayout_get(LayoutObj);
+	if (layout == NULL) {
+		return NULL;
+	}
 	pango_layout_set_width(layout, width);
 
-	Py_INCREF(Py_None);
-	return Py_None;
+	Py_RETURN_NONE;
 }
 
 static PyObject *
 pango_SetLayoutFontDescription(PyObject *self, PyObject *args) {
 
-	void *LayoutObj;
-	void *FDObj;
+	PyObject *LayoutObj;
+	PyObject *FDObj;
 	PangoLayout *layout;
 	PangoFontDescription *fd;
 
@@ -166,44 +174,54 @@ pango_SetLayoutFontDescription(PyObject *self, PyObject *args) {
 		return NULL;
 	}
 
-	layout = PyCObject_AsVoidPtr(LayoutObj);
-	fd = PyCObject_AsVoidPtr(FDObj);
+	layout = pylayout_get(LayoutObj);
+	if (layout == NULL) {
+		return NULL;
+	}
+	fd = pyfontdesc_get(FDObj);
+	if (fd == NULL) {
+		return NULL;
+	}
 	pango_layout_set_font_description(layout, fd);
 
-	Py_INCREF(Py_None);
-	return Py_None;
+	Py_RETURN_NONE;
 }
 
 static PyObject *
 pango_SetLayoutJustify(PyObject *self, PyObject *args) {
 
-	void *PyObj;
-	void *LayoutObj;
+	PyObject *PyObj;
+	PyObject *LayoutObj;
 	PangoLayout *layout;
 
 	if (!PyArg_ParseTuple(args, "OO", &LayoutObj, &PyObj)) {
 		return NULL;
 	}
 
-	layout = PyCObject_AsVoidPtr(LayoutObj);
+	layout = pylayout_get(LayoutObj);
+	if (layout == NULL) {
+		return NULL;
+	}
 	pango_layout_set_justify(layout, PyObject_IsTrue(PyObj));
 
-	Py_INCREF(Py_None);
-	return Py_None;
+	Py_RETURN_NONE;
 }
 
 static PyObject *
 pango_SetLayoutAlignment(PyObject *self, PyObject *args) {
 
 	int alignment;
-	void *LayoutObj;
+	PyObject *LayoutObj;
 	PangoLayout *layout;
 
 	if (!PyArg_ParseTuple(args, "Oi", &LayoutObj, &alignment)) {
 		return NULL;
 	}
 
-	layout = PyCObject_AsVoidPtr(LayoutObj);
+	layout = pylayout_get(LayoutObj);
+	if (layout == NULL) {
+		return NULL;
+	}
 
 	if (alignment == 0) {
 		pango_layout_set_justify(layout, 0);
@@ -219,14 +237,13 @@ pango_SetLayoutAlignment(PyObject *self, PyObject *args) {
 		pango_layout_set_alignment(layout, PANGO_ALIGN_LEFT);
 	}
 
-	Py_INCREF(Py_None);
-	return Py_None;
+	Py_RETURN_NONE;
 }
 
 static PyObject *
 pango_SetLayoutMarkup(PyObject *self, PyObject *args) {
 
-	void *LayoutObj;
+	PyObject *LayoutObj;
 	PangoLayout *layout;
 	char *markup;
 
@@ -234,19 +251,21 @@ pango_SetLayoutMarkup(PyObject *self, PyObject *args) {
 		return NULL;
 	}
 
-	layout = PyCObject_AsVoidPtr(LayoutObj);
+	layout = pylayout_get(LayoutObj);
+	if (layout == NULL) {
+		return NULL;
+	}
 
 	pango_layout_set_markup(layout, markup, -1);
 
-	Py_INCREF(Py_None);
-	return Py_None;
+	Py_RETURN_NONE;
 }
 
 static PyObject *
 pango_GetLayoutPixelSize(PyObject *self, PyObject *args) {
 
 	int width, height;
-	void *LayoutObj;
+	PyObject *LayoutObj;
 	PangoLayout *layout;
 	PyObject *pixel_size;
 
@@ -254,13 +273,16 @@ pango_GetLayoutPixelSize(PyObject *self, PyObject *args) {
 		return NULL;
 	}
 
-	layout = PyCObject_AsVoidPtr(LayoutObj);
+	layout = pylayout_get(LayoutObj);
+	if (layout == NULL) {
+		return NULL;
+	}
 
 	pango_layout_get_pixel_size(layout, &width, &height);
 
 	pixel_size = PyTuple_New(2);
-	PyTuple_SetItem(pixel_size, 0, PyInt_FromLong(width));
-	PyTuple_SetItem(pixel_size, 1, PyInt_FromLong(height));
+	PyTuple_SetItem(pixel_size, 0, PyLong_FromLong(width));
+	PyTuple_SetItem(pixel_size, 1, PyLong_FromLong(height));
 
 	return pixel_size;
 }
@@ -270,7 +292,7 @@ pango_LayoutPath(PyObject *self, PyObject *args) {
 
 	PycairoContext *context;
 	cairo_t *ctx;
-	void *LayoutObj;
+	PyObject *LayoutObj;
 	PangoLayout *layout;
 
 	if (!PyArg_ParseTuple(args, "OO", &context, &LayoutObj)) {
@@ -278,12 +300,14 @@ pango_LayoutPath(PyObject *self, PyObject *args) {
 	}
 
 	ctx = context->ctx;
-	layout = PyCObject_AsVoidPtr(LayoutObj);
+	layout = pylayout_get(LayoutObj);
+	if (layout == NULL) {
+		return NULL;
+	}
 
 	pango_cairo_layout_path(ctx, layout);
 
-	Py_INCREF(Py_None);
-	return Py_None;
+	Py_RETURN_NONE;
 }
 
 static PyObject *
@@ -291,7 +315,7 @@ pango_GetLayoutLinePos(PyObject *self, PyObject *args) {
 
 	int i, len;
 	double baseline, dy;
-	void *LayoutObj;
+	PyObject *LayoutObj;
 	PangoLayout *layout;
 	PangoLayoutIter *iter;
 	PyObject *ret;
@@ -300,7 +324,10 @@ pango_GetLayoutLinePos(PyObject *self, PyObject *args) {
 		return NULL;
 	}
 
-	layout = PyCObject_AsVoidPtr(LayoutObj);
+	layout = pylayout_get(LayoutObj);
+	if (layout == NULL) {
+		return NULL;
+	}
 
 	len = pango_layout_get_line_count(layout);
 	ret = PyTuple_New(len);
@@ -324,7 +351,7 @@ pango_GetLayoutCharPos(PyObject *self, PyObject *args) {
 
 	int i, len, w, h;
 	double baseline, x, y, width, height, dx, dy;
-	void *LayoutObj;
+	PyObject *LayoutObj;
 	PangoLayout *layout;
 	PangoLayoutIter *iter;
 	PangoRectangle rect;
@@ -335,7 +362,10 @@ pango_GetLayoutCharPos(PyObject *self, PyObject *args) {
 		return NULL;
 	}
 
-	layout = PyCObject_AsVoidPtr(LayoutObj);
+	layout = pylayout_get(LayoutObj);
+	if (layout == NULL) {
+		return NULL;
+	}
 
 	pango_layout_get_size(layout, &w, &h);
 	dx = 0.0;
@@ -387,7 +417,7 @@ pango_GetLayoutClusterPos(PyObject *self, PyObject *args) {
 	int i, len, w, h, index, prev_index;
 	int ltr_flag, rtl_flag;
 	double baseline, x, y, width, height, char_width, dx, dy;
-	void *LayoutObj;
+	PyObject *LayoutObj;
 	PangoLayout *layout;
 	PangoLayoutIter *iter;
 	PangoLayoutIter *cluster_iter;
@@ -405,7 +435,10 @@ pango_GetLayoutClusterPos(PyObject *self, PyObject *args) {
 		return NULL;
 	}
 
-	layout = PyCObject_AsVoidPtr(LayoutObj);
+	layout = pylayout_get(LayoutObj);
+	if (layout == NULL) {
+		return NULL;
+	}
 
 	pango_layout_get_size(layout, &w, &h);
 	dx = 0.0;
@@ -463,9 +496,9 @@ pango_GetLayoutClusterPos(PyObject *self, PyObject *args) {
 			//index processing
 			index=pango_layout_iter_get_index(iter);
 			prev_index = index;
-			PyTuple_SetItem(glyph_data, 5, PyInt_FromLong(index));
+			PyTuple_SetItem(glyph_data, 5, PyLong_FromLong(index));
 
-			PyList_Append(layout_data, glyph_data);
+			append_steal(layout_data, glyph_data);
 
 			pango_layout_iter_next_char(iter);
 			i++;
@@ -504,9 +537,9 @@ pango_GetLayoutClusterPos(PyObject *self, PyObject *args) {
 			}
 		}
 		prev_index = index;
-		PyTuple_SetItem(glyph_data, 5, PyInt_FromLong(index));
+		PyTuple_SetItem(glyph_data, 5, PyLong_FromLong(index));
 
-		PyList_Append(layout_data, glyph_data);
+		append_steal(layout_data, glyph_data);
 
 		//Iterating over chars to next cluster
 
@@ -514,20 +547,20 @@ pango_GetLayoutClusterPos(PyObject *self, PyObject *args) {
 			char_width = rect.width;
 			cluster_range = PyTuple_New(2);
 			cluster_index_range = PyTuple_New(2);
-			PyTuple_SetItem(cluster_range, 0, PyInt_FromLong(i));
+			PyTuple_SetItem(cluster_range, 0, PyLong_FromLong(i));
 			PyTuple_SetItem(cluster_index_range, 0,
-					PyInt_FromLong(pango_layout_iter_get_index(iter)));
+					PyLong_FromLong(pango_layout_iter_get_index(iter)));
 			while(cluster_rect.width > char_width){
 				pango_layout_iter_next_char(iter);
 				pango_layout_iter_get_char_extents(iter, &rect);
 				char_width = char_width + rect.width;
 				i++;
 			}
-			PyTuple_SetItem(cluster_range, 1, PyInt_FromLong(i + 1));
+			PyTuple_SetItem(cluster_range, 1, PyLong_FromLong(i + 1));
 			PyTuple_SetItem(cluster_index_range, 1,
-					PyInt_FromLong(pango_layout_iter_get_index(iter)));
-			PyList_Append(cluster_data, cluster_range);
-			PyList_Append(cluster_index_data, cluster_index_range);
+					PyLong_FromLong(pango_layout_iter_get_index(iter)));
+			append_steal(cluster_data, cluster_range);
+			append_steal(cluster_index_data, cluster_index_range);
 		}
 
 		pango_layout_iter_next_char(iter);
@@ -555,27 +588,33 @@ pango_GetLayoutClusterPos(PyObject *self, PyObject *args) {
 
 static
 PyMethodDef pango_methods[] = {
-	{"get_version", pango_GetVersion, METH_VARARGS},
-	{"get_fontmap", pango_GetFontMap, METH_VARARGS},
-	{"create_pcctx", pango_CreateContext, METH_VARARGS},
-	{"create_layout", pango_CreateLayout, METH_VARARGS},
-	{"create_font_description", pango_CreateFontDescription, METH_VARARGS},
-	{"set_layout_width", pango_SetLayoutWidth, METH_VARARGS},
-	{"set_layout_font_description", pango_SetLayoutFontDescription, METH_VARARGS},
-	{"set_layout_justify", pango_SetLayoutJustify, METH_VARARGS},
-	{"set_layout_alignment", pango_SetLayoutAlignment, METH_VARARGS},
-	{"set_layout_markup", pango_SetLayoutMarkup, METH_VARARGS},
-	{"get_layout_pixel_size", pango_GetLayoutPixelSize, METH_VARARGS},
-	{"layout_path", pango_LayoutPath, METH_VARARGS},
-	{"get_layout_line_positions", pango_GetLayoutLinePos, METH_VARARGS},
-	{"get_layout_char_positions", pango_GetLayoutCharPos, METH_VARARGS},
-	{"get_layout_cluster_positions", pango_GetLayoutClusterPos, METH_VARARGS},
-	{NULL, NULL}
+	{"get_version", pango_GetVersion, METH_VARARGS, NULL},
+	{"get_fontmap", pango_GetFontMap, METH_VARARGS, NULL},
+	{"create_pcctx", pango_CreateContext, METH_VARARGS, NULL},
+	{"create_layout", pango_CreateLayout, METH_VARARGS, NULL},
+	{"create_font_description", pango_CreateFontDescription, METH_VARARGS, NULL},
+	{"set_layout_width", pango_SetLayoutWidth, METH_VARARGS, NULL},
+	{"set_layout_font_description", pango_SetLayoutFontDescription, METH_VARARGS, NULL},
+	{"set_layout_justify", pango_SetLayoutJustify, METH_VARARGS, NULL},
+	{"set_layout_alignment", pango_SetLayoutAlignment, METH_VARARGS, NULL},
+	{"set_layout_markup", pango_SetLayoutMarkup, METH_VARARGS, NULL},
+	{"get_layout_pixel_size", pango_GetLayoutPixelSize, METH_VARARGS, NULL},
+	{"layout_path", pango_LayoutPath, METH_VARARGS, NULL},
+	{"get_layout_line_positions", pango_GetLayoutLinePos, METH_VARARGS, NULL},
+	{"get_layout_char_positions", pango_GetLayoutCharPos, METH_VARARGS, NULL},
+	{"get_layout_cluster_positions", pango_GetLayoutClusterPos, METH_VARARGS, NULL},
+	{NULL, NULL, 0, NULL}
 };
 
-void
-init_libpango(void)
+static struct PyModuleDef _libpango_module = {
+	PyModuleDef_HEAD_INIT, "_libpango", NULL, -1, pango_methods
+};
+
+PyMODINIT_FUNC
+PyInit__libpango(void)
 {
-    Py_InitModule("_libpango", pango_methods);
-    Pycairo_IMPORT;
+	if (import_cairo() < 0) {
+		return NULL;
+	}
+	return PyModule_Create(&_libpango_module);
 }

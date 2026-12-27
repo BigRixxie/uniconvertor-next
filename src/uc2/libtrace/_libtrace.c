@@ -26,12 +26,16 @@ libtrace_GetVersion (PyObject *self, PyObject *args) {
 
 static
 PyMethodDef libtrace_methods[] = {
-	{"get_libtrace_version", libtrace_GetVersion, METH_VARARGS},
-	{NULL, NULL}
+	{"get_libtrace_version", libtrace_GetVersion, METH_VARARGS, NULL},
+	{NULL, NULL, 0, NULL}
 };
 
-void
-init_libtrace(void)
+static struct PyModuleDef _libtrace_module = {
+	PyModuleDef_HEAD_INIT, "_libtrace", NULL, -1, libtrace_methods
+};
+
+PyMODINIT_FUNC
+PyInit__libtrace(void)
 {
-    Py_InitModule("_libtrace", libtrace_methods);
+	return PyModule_Create(&_libtrace_module);
 }

@@ -1,6 +1,6 @@
-/* cms - small module which provides binding to LittleCMS library.
+/* cms - small module which provides binding to LittleCMS library version 2.
  *
- * Copyright (C) 2009-2012 by Ihor E.Novikov
+ * Copyright (C) 2011-2012 by Ihor E.Novikov
  *
  * 	This program is free software: you can redistribute it and/or modify
  *	it under the terms of the GNU Affero General Public License
@@ -16,18 +16,16 @@
  *	along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+#define PY_SSIZE_T_CLEAN
 #include <Python.h>
-#include <lcms.h>
-#include "Imaging.h"
+#include <lcms2.h>
+#include "../capsule.h"
 
-/* redefine the ImagingObject struct defined in _imagingmodule.c */
-typedef struct {
-    PyObject_HEAD
-    Imaging image;
-} ImagingObject;
+UC2_CAPSULE(cms_profile, cmsHPROFILE, cmsCloseProfile)
+UC2_CAPSULE(cms_transform, cmsHTRANSFORM, cmsDeleteTransform)
 
-DWORD
-getLCMStype (char* mode) {
+static cmsUInt32Number
+getLCMStype (const char* mode) {
 
   if (strcmp(mode, "RGB") == 0) {
     return TYPE_RGBA_8;
@@ -76,42 +74,28 @@ pycms_OpenProfile(PyObject *self, PyObject *args) {
 	cmsHPROFILE hProfile;
 
 	if (!PyArg_ParseTuple(args, "s", &profile)){
-		Py_INCREF(Py_None);
-		return Py_None;
+		return NULL;
 	}
-
-	cmsErrorAction(LCMS_ERROR_IGNORE);
 
 	hProfile = cmsOpenProfileFromFile(profile, "r");
 
-	if(hProfile==NULL) {
-		Py_INCREF(Py_None);
-		return Py_None;
-	}
-
-	return Py_BuildValue("O", PyCObject_FromVoidPtr((void *)hProfile, (void *)cmsCloseProfile));
+	return cms_profile_new(hProfile);
 }
 
 static PyObject *
 pycms_OpenProfileFromString(PyObject *self, PyObject *args) {
 
-	long size;
+	Py_ssize_t size;
 	char *profile;
 	cmsHPROFILE hProfile;
 
-	if (!PyArg_ParseTuple(args, "s#", &profile, &size)){
-		Py_INCREF(Py_None);
-		return Py_None;
+	if (!PyArg_ParseTuple(args, "y#", &profile, &size)){
+		return NULL;
 	}
 
-	hProfile = 	cmsOpenProfileFromMem(profile, size);
+	hProfile = cmsOpenProfileFromMem(profile, (cmsUInt32Number)size);
 
-	if(hProfile==NULL) {
-		Py_INCREF(Py_None);
-		return Py_None;
-	}
-
-	return Py_BuildValue("O", PyCObject_FromVoidPtr((void *)hProfile, (void *)cmsCloseProfile));
+	return cms_profile_new(hProfile);
 }
 
 static PyObject *
@@ -119,16 +103,9 @@ pycms_CreateRGBProfile(PyObject *self, PyObject *args) {
 
 	cmsHPROFILE hProfile;
 
-	cmsErrorAction(LCMS_ERROR_IGNORE);
-
 	hProfile = cmsCreate_sRGBProfile();
 
-	if(hProfile==NULL) {
-		Py_INCREF(Py_None);
-		return Py_None;
-	}
-
-	return Py_BuildValue("O", PyCObject_FromVoidPtr((void *)hProfile, (void *)cmsCloseProfile));
+	return cms_profile_new(hProfile);
 }
 
 static PyObject *
@@ -136,36 +113,22 @@ pycms_CreateLabProfile(PyObject *self, PyObject *args) {
 
 	cmsHPROFILE hProfile;
 
-	cmsErrorAction(LCMS_ERROR_IGNORE);
+	hProfile = cmsCreateLab4Profile(0);
 
-	hProfile = cmsCreateLabProfile(NULL);
-
-	if(hProfile==NULL) {
-		Py_INCREF(Py_None);
-		return Py_None;
-	}
-
-	return Py_BuildValue("O", PyCObject_FromVoidPtr((void *)hProfile, (void *)cmsCloseProfile));
+	return cms_profile_new(hProfile);
 }
 
 static PyObject *
 pycms_CreateGrayProfile(PyObject *self, PyObject *args) {
 
 	cmsHPROFILE hProfile;
-	LPGAMMATABLE gamma;
+	cmsToneCurve *tonecurve;
 
-	cmsErrorAction(LCMS_ERROR_IGNORE);
+	tonecurve = cmsBuildGamma(NULL, 2.2);
+	hProfile = cmsCreateGrayProfile(0, tonecurve);
+	cmsFreeToneCurve(tonecurve);
 
-	gamma = cmsBuildGamma(256, 2.2);
-	hProfile = cmsCreateGrayProfile(cmsD50_xyY(), gamma);
-	cmsFreeGamma(gamma);
-
-	if(hProfile==NULL) {
-		Py_INCREF(Py_None);
-		return Py_None;
-	}
-
-	return Py_BuildValue("O", PyCObject_FromVoidPtr((void *)hProfile, (void *)cmsCloseProfile));
+	return cms_profile_new(hProfile);
 }
 
 static PyObject *
@@ -175,32 +138,30 @@ pycms_BuildTransform (PyObject *self, PyObject *args) {
 	char *outMode;
 	int renderingIntent;
 	int inFlags;
-	DWORD flags;
-	void *inputProfile;
-	void *outputProfile;
+	cmsUInt32Number flags;
+	PyObject *inputProfile;
+	PyObject *outputProfile;
 	cmsHPROFILE hInputProfile, hOutputProfile;
 	cmsHTRANSFORM hTransform;
 
 	if (!PyArg_ParseTuple(args, "OsOsii", &inputProfile, &inMode, &outputProfile, &outMode, &renderingIntent, &inFlags)) {
-		Py_INCREF(Py_None);
-		return Py_None;
+		return NULL;
 	}
 
-	cmsErrorAction(LCMS_ERROR_IGNORE);
-
-	hInputProfile = (cmsHPROFILE) PyCObject_AsVoidPtr(inputProfile);
-	hOutputProfile = (cmsHPROFILE) PyCObject_AsVoidPtr(outputProfile);
-	flags = (DWORD) inFlags;
+	hInputProfile = cms_profile_get(inputProfile);
+	if (hInputProfile == NULL) {
+		return NULL;
+	}
+	hOutputProfile = cms_profile_get(outputProfile);
+	if (hOutputProfile == NULL) {
+		return NULL;
+	}
+	flags = (cmsUInt32Number) inFlags;
 
 	hTransform = cmsCreateTransform(hInputProfile, getLCMStype(inMode),
 			hOutputProfile, getLCMStype(outMode), renderingIntent, flags);
 
-	if(hTransform==NULL) {
-		Py_INCREF(Py_None);
-		return Py_None;
-	}
-
-	return Py_BuildValue("O", PyCObject_FromVoidPtr((void *)hTransform, (void *)cmsDeleteTransform));
+	return cms_transform_new(hTransform);
 }
 
 static PyObject *
@@ -211,82 +172,84 @@ pycms_BuildProofingTransform (PyObject *self, PyObject *args) {
 	int renderingIntent;
 	int proofingIntent;
 	int inFlags;
-	DWORD flags;
-	void *inputProfile;
-	void *outputProfile;
-	void *proofingProfile;
+	cmsUInt32Number flags;
+	PyObject *inputProfile;
+	PyObject *outputProfile;
+	PyObject *proofingProfile;
 
 	cmsHPROFILE hInputProfile, hOutputProfile, hProofingProfile;
 	cmsHTRANSFORM hTransform;
 
 	if (!PyArg_ParseTuple(args, "OsOsOiii", &inputProfile, &inMode, &outputProfile, &outMode,
 			&proofingProfile, &renderingIntent, &proofingIntent, &inFlags)) {
-		Py_INCREF(Py_None);
-		return Py_None;
+		return NULL;
 	}
 
-	cmsErrorAction(LCMS_ERROR_IGNORE);
-
-	hInputProfile = (cmsHPROFILE) PyCObject_AsVoidPtr(inputProfile);
-	hOutputProfile = (cmsHPROFILE) PyCObject_AsVoidPtr(outputProfile);
-	hProofingProfile = (cmsHPROFILE) PyCObject_AsVoidPtr(proofingProfile);
-	flags = (DWORD) inFlags;
+	hInputProfile = cms_profile_get(inputProfile);
+	if (hInputProfile == NULL) {
+		return NULL;
+	}
+	hOutputProfile = cms_profile_get(outputProfile);
+	if (hOutputProfile == NULL) {
+		return NULL;
+	}
+	hProofingProfile = cms_profile_get(proofingProfile);
+	if (hProofingProfile == NULL) {
+		return NULL;
+	}
+	flags = (cmsUInt32Number) inFlags;
 
 	hTransform = cmsCreateProofingTransform(hInputProfile, getLCMStype(inMode),
 			hOutputProfile, getLCMStype(outMode), hProofingProfile, renderingIntent, proofingIntent, flags);
 
-	if(hTransform==NULL) {
-		Py_INCREF(Py_None);
-		return Py_None;
-	}
-
-	return Py_BuildValue("O", PyCObject_FromVoidPtr((void *)hTransform, (void *)cmsDeleteTransform));
+	return cms_transform_new(hTransform);
 }
 
 static PyObject *
 pycms_SetAlarmCodes (PyObject *self, PyObject *args) {
 
 	int red, green, blue;
+	cmsUInt16Number alarm_codes[cmsMAXCHANNELS] = { 0, };
 
 	if (!PyArg_ParseTuple(args, "iii", &red, &green, &blue)) {
-		Py_INCREF(Py_None);
-		return Py_None;
+		return NULL;
 	}
 
-	cmsSetAlarmCodes(red, green, blue);
+	alarm_codes[0] = (cmsUInt16Number) (red * 256);
+	alarm_codes[1] = (cmsUInt16Number) (green * 256);
+	alarm_codes[2] = (cmsUInt16Number) (blue * 256);
 
-	Py_INCREF(Py_None);
-	return Py_None;
+	cmsSetAlarmCodes(alarm_codes);
+
+	Py_RETURN_NONE;
 }
 
 static PyObject *
 pycms_TransformPixel (PyObject *self, PyObject *args) {
 
-	unsigned char *inbuf;
+	unsigned char inbuf[4];
 	int channel1,channel2,channel3,channel4;
-	void *transform;
+	PyObject *transform;
 	cmsHTRANSFORM hTransform;
 	PyObject *result;
 
 	if (!PyArg_ParseTuple(args, "Oiiii", &transform, &channel1, &channel2, &channel3, &channel4)) {
-		Py_INCREF(Py_None);
-		return Py_None;
+		return NULL;
 	}
 
-	cmsErrorAction(LCMS_ERROR_IGNORE);
-
-	inbuf=malloc(4);
 	inbuf[0]=(unsigned char)channel1;
 	inbuf[1]=(unsigned char)channel2;
 	inbuf[2]=(unsigned char)channel3;
 	inbuf[3]=(unsigned char)channel4;
 
-	hTransform = (cmsHTRANSFORM) PyCObject_AsVoidPtr(transform);
+	hTransform = cms_transform_get(transform);
+	if (hTransform == NULL) {
+		return NULL;
+	}
 
 	cmsDoTransform(hTransform, inbuf, inbuf, 1);
 
 	result = Py_BuildValue("[iiii]", inbuf[0], inbuf[1], inbuf[2], inbuf[3]);
-	free(inbuf);
 	return result;
 }
 
@@ -295,63 +258,76 @@ static PyObject *
 pycms_TransformPixel2 (PyObject *self, PyObject *args) {
 
 	double channel1,channel2,channel3,channel4;
-	unsigned char *inbuf;
-	void *transform;
+	unsigned char inbuf[4];
+	PyObject *transform;
 	cmsHTRANSFORM hTransform;
 	PyObject *result;
 
 	if (!PyArg_ParseTuple(args, "Odddd", &transform, &channel1, &channel2, &channel3, &channel4)) {
-		Py_INCREF(Py_None);
-		return Py_None;
+		return NULL;
 	}
 
-	cmsErrorAction(LCMS_ERROR_IGNORE);
-
-	inbuf=malloc(4);
 	inbuf[0]=(unsigned char)(channel1*255);
 	inbuf[1]=(unsigned char)(channel2*255);
 	inbuf[2]=(unsigned char)(channel3*255);
 	inbuf[3]=(unsigned char)(channel4*255);
 
-	hTransform = (cmsHTRANSFORM) PyCObject_AsVoidPtr(transform);
+	hTransform = cms_transform_get(transform);
+	if (hTransform == NULL) {
+		return NULL;
+	}
 
 	cmsDoTransform(hTransform, inbuf, inbuf, 1);
 
 	result = Py_BuildValue("(dddd)", (double)inbuf[0]/255, (double)inbuf[1]/255,
 			(double)inbuf[2]/255, (double)inbuf[3]/255);
 
-	free(inbuf);
 	return result;
 }
 
+/* Works on packed pixel buffers instead of the private Pillow structures,
+ * so it does not depend on the Pillow version. */
 static PyObject *
 pycms_TransformBitmap (PyObject *self, PyObject *args) {
 
-	ImagingObject* inImage;
-	ImagingObject* outImage;
-	Imaging inImg, outImg;
-	void *transform;
+	Py_buffer in;
+	PyObject *transform;
+	PyObject *result = NULL;
 	cmsHTRANSFORM hTransform;
-	int width, height, i;
+	Py_ssize_t pixels, in_size, out_size;
 
-	if (!PyArg_ParseTuple(args, "OOOii", &transform, &inImage, &outImage, &width, &height)) {
-		Py_INCREF(Py_None);
-		return Py_None;
+	if (!PyArg_ParseTuple(args, "Oy*n", &transform, &in, &pixels)) {
+		return NULL;
 	}
 
-	cmsErrorAction(LCMS_ERROR_IGNORE);
-
-	inImg=inImage->image;
-	outImg=outImage->image;
-
-	hTransform = (cmsHTRANSFORM) PyCObject_AsVoidPtr(transform);
-
-	for (i = 0; i < height; i++) {
-		cmsDoTransform(hTransform, inImg->image[i],	outImg->image[i], width);
+	hTransform = cms_transform_get(transform);
+	if (hTransform == NULL) {
+		goto done;
 	}
 
-	Py_INCREF(Py_None);
-	return Py_None;
+	in_size = T_CHANNELS(cmsGetTransformInputFormat(hTransform))
+		+ T_EXTRA(cmsGetTransformInputFormat(hTransform));
+	out_size = T_CHANNELS(cmsGetTransformOutputFormat(hTransform))
+		+ T_EXTRA(cmsGetTransformOutputFormat(hTransform));
+
+	if (pixels < 0 || pixels > PY_SSIZE_T_MAX / 8 || pixels > 0xffffffffL
+			|| in.len != pixels * in_size) {
+		PyErr_SetString(PyExc_ValueError,
+			"pixel buffer does not match the transform input format");
+		goto done;
+	}
+
+	result = PyBytes_FromStringAndSize(NULL, pixels * out_size);
+	if (result != NULL) {
+		/* lcms leaves the extra channel untouched */
+		memset(PyBytes_AS_STRING(result), 0xff, pixels * out_size);
+		cmsDoTransform(hTransform, in.buf, PyBytes_AS_STRING(result),
+			(cmsUInt32Number)pixels);
+	}
+
+done:
+	PyBuffer_Release(&in);
+	return result;
 }
 
 #define BUFFER_SIZE 1000
@@ -359,128 +335,73 @@ pycms_TransformBitmap (PyObject *self, PyObject *args) {
 static PyObject *
 pycms_GetProfileName (PyObject *self, PyObject *args) {
 
-	void *profile;
+	PyObject *profile;
 	cmsHPROFILE hProfile;
+	char buffer[BUFFER_SIZE] = "";
 
 	if (!PyArg_ParseTuple(args, "O", &profile)) {
-		Py_INCREF(Py_None);
-		return Py_None;
+		return NULL;
 	}
 
-	cmsErrorAction(LCMS_ERROR_IGNORE);
+	hProfile = cms_profile_get(profile);
+	if (hProfile == NULL) {
+		return NULL;
+	}
 
-	hProfile = (cmsHPROFILE) PyCObject_AsVoidPtr(profile);
+	cmsGetProfileInfoASCII(hProfile,
+			cmsInfoDescription,
+			cmsNoLanguage, cmsNoCountry,
+			buffer, BUFFER_SIZE);
 
-	return Py_BuildValue("s", cmsTakeProductDesc(hProfile));
+	return PyUnicode_DecodeLatin1(buffer, (Py_ssize_t)strlen(buffer), NULL);
 }
 
 static PyObject *
 pycms_GetProfileInfo (PyObject *self, PyObject *args) {
 
-	void *profile;
+	PyObject *profile;
 	cmsHPROFILE hProfile;
+	char buffer[BUFFER_SIZE] = "";
 
 	if (!PyArg_ParseTuple(args, "O", &profile)) {
-		Py_INCREF(Py_None);
-		return Py_None;
+		return NULL;
 	}
 
-	cmsErrorAction(LCMS_ERROR_IGNORE);
+	hProfile = cms_profile_get(profile);
+	if (hProfile == NULL) {
+		return NULL;
+	}
 
-	hProfile = (cmsHPROFILE) PyCObject_AsVoidPtr(profile);
+	cmsGetProfileInfoASCII(hProfile,
+			cmsInfoModel,
+			cmsNoLanguage, cmsNoCountry,
+			buffer, BUFFER_SIZE);
 
-	return Py_BuildValue("s", cmsTakeProductName(hProfile));
+	return PyUnicode_DecodeLatin1(buffer, (Py_ssize_t)strlen(buffer), NULL);
 }
 
 static PyObject *
 pycms_GetProfileInfoCopyright (PyObject *self, PyObject *args) {
 
-	void *profile;
+	PyObject *profile;
 	cmsHPROFILE hProfile;
-	char *buffer;
-	PyObject *ret;
+	char buffer[BUFFER_SIZE] = "";
 
 	if (!PyArg_ParseTuple(args, "O", &profile)) {
-		Py_INCREF(Py_None);
-		return Py_None;
+		return NULL;
 	}
 
-	ret=Py_BuildValue("s", "");
-	return ret;
-}
-
-static PyObject *
-pycms_GetPixelsFromImage (PyObject *self, PyObject *args) {
-
-	int width, height, bytes_per_pixel, i;
-	unsigned char *pixbuf;
-	ImagingObject* inImage;
-	Imaging inImg;
-
-	if (!PyArg_ParseTuple(args, "Oiii", &inImage, &width, &height, &bytes_per_pixel)) {
-		Py_INCREF(Py_None);
-		return Py_None;
+	hProfile = cms_profile_get(profile);
+	if (hProfile == NULL) {
+		return NULL;
 	}
 
-	pixbuf=malloc(width*height*bytes_per_pixel);
-	inImg=inImage->image;
+	cmsGetProfileInfoASCII(hProfile,
+			cmsInfoCopyright,
+			cmsNoLanguage, cmsNoCountry,
+			buffer, BUFFER_SIZE);
 
-	for (i = 0; i < height; i++) {
-		memcpy(&pixbuf[i*width*bytes_per_pixel], inImg->image[i], width*bytes_per_pixel);
-	}
-
-	return Py_BuildValue("O", PyCObject_FromVoidPtr((void *)pixbuf, (void *)free));
-}
-
-static PyObject *
-pycms_SetImagePixels (PyObject *self, PyObject *args) {
-
-	int width, height, bytes_per_pixel, i;
-	void *pixels;
-	unsigned char *pixbuf;
-	ImagingObject* inImage;
-	Imaging inImg;
-
-	if (!PyArg_ParseTuple(args, "OOiii", &pixels, &inImage, &width, &height, &bytes_per_pixel)) {
-		Py_INCREF(Py_None);
-		return Py_None;
-	}
-
-	pixbuf = (unsigned char *) PyCObject_AsVoidPtr(pixels);
-	inImg=inImage->image;
-
-	for (i = 0; i < height; i++) {
-		memcpy(inImg->image[i], &pixbuf[i*width*bytes_per_pixel], width*bytes_per_pixel);
-	}
-
-	Py_INCREF(Py_None);
-	return Py_None;
-}
-
-static PyObject *
-pycms_TransformPixels (PyObject *self, PyObject *args) {
-
-	int width;
-	unsigned char *pixbuf;
-	unsigned char *result;
-	void *pixels;
-	void *transform;
-	cmsHTRANSFORM hTransform;
-
-	if (!PyArg_ParseTuple(args, "OOi", &transform, &pixels, &width)) {
-		Py_INCREF(Py_None);
-		return Py_None;
-	}
-
-	cmsErrorAction(LCMS_ERROR_IGNORE);
-
-	hTransform = (cmsHTRANSFORM) PyCObject_AsVoidPtr(transform);
-	pixbuf = (unsigned char *) PyCObject_AsVoidPtr(pixels);
-	result=malloc(width*4);
-
-	cmsDoTransform(hTransform, pixbuf, result, width);
-
-	return Py_BuildValue("O",  PyCObject_FromVoidPtr((void *)result, (void *)free));
+	return PyUnicode_DecodeLatin1(buffer, (Py_ssize_t)strlen(buffer), NULL);
 }
 
 static PyObject *
@@ -490,29 +411,30 @@ pycms_GetVersion (PyObject *self, PyObject *args) {
 
 static
 PyMethodDef pycms_methods[] = {
-	{"getVersion", pycms_GetVersion, METH_VARARGS},
-	{"openProfile", pycms_OpenProfile, METH_VARARGS},
-	{"openProfileFromString", pycms_OpenProfileFromString, METH_VARARGS},
-	{"createRGBProfile", pycms_CreateRGBProfile, METH_VARARGS},
-	{"createLabProfile", pycms_CreateLabProfile, METH_VARARGS},
-	{"createGrayProfile", pycms_CreateGrayProfile, METH_VARARGS},
-	{"buildTransform", pycms_BuildTransform, METH_VARARGS},
-	{"buildProofingTransform", pycms_BuildProofingTransform, METH_VARARGS},
-	{"setAlarmCodes", pycms_SetAlarmCodes, METH_VARARGS},
-	{"transformPixel", pycms_TransformPixel, METH_VARARGS},
-	{"transformPixel2", pycms_TransformPixel2, METH_VARARGS},
-	{"transformBitmap", pycms_TransformBitmap, METH_VARARGS},
-	{"getProfileName", pycms_GetProfileName, METH_VARARGS},
-	{"getProfileInfo", pycms_GetProfileInfo, METH_VARARGS},
-	{"getProfileInfoCopyright", pycms_GetProfileInfoCopyright, METH_VARARGS},
-	{"getPixelsFromImage", pycms_GetPixelsFromImage, METH_VARARGS},
-	{"setImagePixels", pycms_SetImagePixels, METH_VARARGS},
-	{"transformPixels", pycms_TransformPixels, METH_VARARGS},
-	{NULL, NULL}
+	{"getVersion", pycms_GetVersion, METH_VARARGS, NULL},
+	{"openProfile", pycms_OpenProfile, METH_VARARGS, NULL},
+	{"openProfileFromString", pycms_OpenProfileFromString, METH_VARARGS, NULL},
+	{"createRGBProfile", pycms_CreateRGBProfile, METH_VARARGS, NULL},
+	{"createLabProfile", pycms_CreateLabProfile, METH_VARARGS, NULL},
+	{"createGrayProfile", pycms_CreateGrayProfile, METH_VARARGS, NULL},
+	{"buildTransform", pycms_BuildTransform, METH_VARARGS, NULL},
+	{"buildProofingTransform", pycms_BuildProofingTransform, METH_VARARGS, NULL},
+	{"setAlarmCodes", pycms_SetAlarmCodes, METH_VARARGS, NULL},
+	{"transformPixel", pycms_TransformPixel, METH_VARARGS, NULL},
+	{"transformPixel2", pycms_TransformPixel2, METH_VARARGS, NULL},
+	{"transformBitmap", pycms_TransformBitmap, METH_VARARGS, NULL},
+	{"getProfileName", pycms_GetProfileName, METH_VARARGS, NULL},
+	{"getProfileInfo", pycms_GetProfileInfo, METH_VARARGS, NULL},
+	{"getProfileInfoCopyright", pycms_GetProfileInfoCopyright, METH_VARARGS, NULL},
+	{NULL, NULL, 0, NULL}
 };
 
-void
-init_cms(void)
+static struct PyModuleDef _cms_module = {
+	PyModuleDef_HEAD_INIT, "_cms", NULL, -1, pycms_methods
+};
+
+PyMODINIT_FUNC
+PyInit__cms(void)
 {
-    Py_InitModule("_cms", pycms_methods);
+	return PyModule_Create(&_cms_module);
 }

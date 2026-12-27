@@ -17,17 +17,7 @@
  */
 
 #include <Python.h>
-#include <pycairo.h>
-#include <cairo.h>
-#include "Imaging.h"
-
-static Pycairo_CAPI_t *Pycairo_CAPI;
-
-/* redefine the ImagingObject struct defined in _imagingmodule.c */
-typedef struct {
-    PyObject_HEAD
-    Imaging image;
-} ImagingObject;
+#include <py3cairo.h>
 
 static PyObject *
 cairo_DrawRectangle (PyObject *self, PyObject *args) {
@@ -36,15 +26,14 @@ cairo_DrawRectangle (PyObject *self, PyObject *args) {
 	PycairoContext *context;
 	cairo_t *ctx;
 
-	if (!PyArg_ParseTuple(args, "Odddd", &context, &x, &y, &w, &h)) {
+	if (!PyArg_ParseTuple(args, "O!dddd", &PycairoContext_Type, &context, &x, &y, &w, &h)) {
 		return NULL;
 	}
 
 	ctx = context -> ctx;
 	cairo_rectangle(ctx, x, y, w, h);
 
-	Py_INCREF(Py_None);
-	return Py_None;
+	Py_RETURN_NONE;
 }
 
 static PyObject *
@@ -54,12 +43,17 @@ cairo_GetSurfaceFirstPixel (PyObject *self, PyObject *args) {
 	cairo_surface_t *surface;
 	unsigned char* src;
 
-	if (!PyArg_ParseTuple(args, "O", &pysurface)) {
+	if (!PyArg_ParseTuple(args, "O!", &PycairoSurface_Type, &pysurface)) {
 		return NULL;
 	}
 
 	surface = pysurface ->surface;
-	src = cairo_image_surface_get_data( surface );
+	cairo_surface_flush(surface);
+	src = cairo_image_surface_get_data(surface);
+	if (src == NULL) {
+		PyErr_SetString(PyExc_ValueError, "image surface is expected");
+		return NULL;
+	}
 	return Py_BuildValue("[iii]", src[0], src[1], src[2]);
 }
 
@@ -72,8 +66,8 @@ cairo_ApplyTrafoToPath (PyObject *self, PyObject *args) {
     cairo_path_t *path;
     cairo_path_data_t *data;
 
-	if (!PyArg_ParseTuple(args, "Odddddd",
-			&pypath, &m11, &m21, &m12, &m22, &dx, &dy)) {
+	if (!PyArg_ParseTuple(args, "O!dddddd",
+			&PycairoPath_Type, &pypath, &m11, &m21, &m12, &m22, &dx, &dy)) {
 		return NULL;
 	}
 
@@ -115,106 +109,79 @@ cairo_ApplyTrafoToPath (PyObject *self, PyObject *args) {
         }
     }
 
-	Py_INCREF(Py_None);
-	return Py_None;
+	Py_RETURN_NONE;
 }
 
 
+/* Appends item to list and drops the reference; returns -1 on failure */
+static int
+append_steal(PyObject *list, PyObject *item) {
+	int ret;
+
+	if (item == NULL) {
+		return -1;
+	}
+	ret = PyList_Append(list, item);
+	Py_DECREF(item);
+	return ret;
+}
+
+/* Result: [[start_point, [point, ...], is_closed], ...] */
 static PyObject *
 cairo_GetPDPathFromPath (PyObject *self, PyObject *args) {
 
-	double x0, y0, x1, y1, x2, y2;
-    int i, path_counter;
+	int i, err = 0;
 	PycairoPath *pypath;
-    cairo_path_t *path;
-    cairo_path_data_t *data;
+	cairo_path_t *path;
+	cairo_path_data_t *data;
+	PyObject *pd_paths, *pd_path = NULL;
+	PyObject *pd_points = NULL; /* borrowed from pd_path */
 
-    PyObject *pd_paths;
-    PyObject *pd_path;
-    PyObject *pd_points;
-    PyObject *pd_point;
-    PyObject *pd_subpoint;
-
-	if (!PyArg_ParseTuple(args, "O",
-			&pypath)) {
+	if (!PyArg_ParseTuple(args, "O!", &PycairoPath_Type, &pypath)) {
 		return NULL;
 	}
 
-	path_counter = 0;
-    path = pypath ->path;
+	path = pypath->path;
+	pd_paths = PyList_New(0);
+	if (pd_paths == NULL) {
+		return NULL;
+	}
 
-    pd_paths = PyList_New(0);
-    pd_path = PyList_New(3);
-    pd_points = PyList_New(0);
-
-    for (i=0; i < path->num_data; i += path->data[i].header.length) {
-        data = &path->data[i];
+	for (i = 0; i < path->num_data && !err; i += path->data[i].header.length) {
+		data = &path->data[i];
+		if (data->header.type != CAIRO_PATH_MOVE_TO && pd_path == NULL) {
+			continue;
+		}
 		switch (data->header.type) {
 			case CAIRO_PATH_MOVE_TO:
-				if(path_counter>0){
-					PyList_SetItem(pd_path, 1, pd_points);
-					PyList_Append(pd_paths, pd_path);
+				pd_path = Py_BuildValue("[[dd][]i]",
+					data[1].point.x, data[1].point.y, 0);
+				err = append_steal(pd_paths, pd_path);
+				if (!err) {
+					pd_points = PyList_GET_ITEM(pd_path, 1);
 				}
-
-				pd_path = PyList_New(3);
-				pd_points = PyList_New(0);
-
-				pd_point = PyList_New(0);
-				x0 = data[1].point.x;
-				y0 = data[1].point.y;
-				PyList_Append(pd_point, PyFloat_FromDouble(x0));
-				PyList_Append(pd_point, PyFloat_FromDouble(y0));
-				PyList_SetItem(pd_path, 0, pd_point);
-				PyList_SetItem(pd_path, 2, PyInt_FromLong(0L));
-				path_counter++;
 				break;
-
 			case CAIRO_PATH_LINE_TO:
-				pd_point = PyList_New(0);
-				x0 = data[1].point.x;
-				y0 = data[1].point.y;
-				PyList_Append(pd_point, PyFloat_FromDouble(x0));
-				PyList_Append(pd_point, PyFloat_FromDouble(y0));
-				PyList_Append(pd_points, pd_point);
+				err = append_steal(pd_points, Py_BuildValue("[dd]",
+					data[1].point.x, data[1].point.y));
 				break;
-
 			case CAIRO_PATH_CURVE_TO:
-				pd_point = PyList_New(0);
-
-				pd_subpoint = PyList_New(0);
-				x0 = data[1].point.x;
-				y0 = data[1].point.y;
-				PyList_Append(pd_subpoint, PyFloat_FromDouble(x0));
-				PyList_Append(pd_subpoint, PyFloat_FromDouble(y0));
-				PyList_Append(pd_point, pd_subpoint);
-
-				pd_subpoint = PyList_New(0);
-				x1 = data[2].point.x;
-				y1 = data[2].point.y;
-				PyList_Append(pd_subpoint, PyFloat_FromDouble(x1));
-				PyList_Append(pd_subpoint, PyFloat_FromDouble(y1));
-				PyList_Append(pd_point, pd_subpoint);
-
-				pd_subpoint = PyList_New(0);
-				x2 = data[3].point.x;
-				y2 = data[3].point.y;
-				PyList_Append(pd_subpoint, PyFloat_FromDouble(x2));
-				PyList_Append(pd_subpoint, PyFloat_FromDouble(y2));
-				PyList_Append(pd_point, pd_subpoint);
-
-				PyList_Append(pd_point, PyInt_FromLong(0L));
-				PyList_Append(pd_points, pd_point);
+				err = append_steal(pd_points, Py_BuildValue("[[dd][dd][dd]i]",
+					data[1].point.x, data[1].point.y,
+					data[2].point.x, data[2].point.y,
+					data[3].point.x, data[3].point.y, 0));
 				break;
-
 			case CAIRO_PATH_CLOSE_PATH:
-				PyList_SetItem(pd_path, 2, PyInt_FromLong(1L));
+				err = PyList_SetItem(pd_path, 2, PyLong_FromLong(1L));
 				break;
-        }
-    }
-    PyList_SetItem(pd_path, 1, pd_points);
-    PyList_Append(pd_paths, pd_path);
+		}
+	}
 
-    return pd_paths;
+	if (err) {
+		Py_DECREF(pd_paths);
+		return NULL;
+	}
+	return pd_paths;
 }
 
 static PyObject *
@@ -224,7 +191,7 @@ cairo_ConvertMatrixToTrafo (PyObject *self, PyObject *args) {
 	PycairoMatrix *py_matrix;
 	cairo_matrix_t *matrix;
 
-	if (!PyArg_ParseTuple(args, "O", &py_matrix)) {
+	if (!PyArg_ParseTuple(args, "O!", &PycairoMatrix_Type, &py_matrix)) {
 		return NULL;
 	}
 
@@ -239,107 +206,25 @@ cairo_ConvertMatrixToTrafo (PyObject *self, PyObject *args) {
 	return Py_BuildValue("[dddddd]", m11, m21, m12, m22, dx, dy);
 }
 
-static PyObject *
-cairo_DrawRGBImage (PyObject *self, PyObject *args) {
-
-	PycairoSurface *pysurface;
-	cairo_surface_t *surface;
-	int width, height, offset, x, y, stride;
-	ImagingObject* src;
-	Imaging imaging;
-
-	char* imagebuf;
-	unsigned char* rgb;
-	unsigned char *dest;
-
-	if (!PyArg_ParseTuple(args, "OOii", &pysurface, &src, &width, &height)) {
-		return NULL;
-	}
-
-
-	surface = pysurface -> surface;
-	imaging = src -> image;
-
-	cairo_surface_flush(surface);
-	dest = cairo_image_surface_get_data(surface);
-	stride = cairo_image_surface_get_stride(surface);
-	offset=0;
-	for(y=0; y<height; y++) {
-		imagebuf = imaging -> image[y];
-		for(x=0; x<width; x++) {
-		    rgb = (unsigned char*)(imagebuf + x*4);
-            dest[offset + x*4 + 2] = rgb[0];//R
-            dest[offset + x*4 + 1] = rgb[1];//G
-            dest[offset + x*4] = rgb[2];//B
-            dest[offset + x*4 + 3] = 0;//A
-			//resulted order BGR
-        }
-		offset += stride;
-    }
-    cairo_surface_mark_dirty(surface);
-
-	Py_INCREF(Py_None);
-	return Py_None;
-}
-
-static PyObject *
-cairo_DrawRGBAImage (PyObject *self, PyObject *args) {
-
-	PycairoSurface *pysurface;
-	cairo_surface_t *surface;
-	int width, height, offset, x, y, stride;
-	ImagingObject* src;
-	Imaging imaging;
-
-	char* imagebuf;
-	unsigned char* rgb;
-	unsigned char *dest;
-
-	if (!PyArg_ParseTuple(args, "OOii", &pysurface, &src, &width, &height)) {
-		return NULL;
-	}
-
-
-	surface = pysurface -> surface;
-	imaging = src -> image;
-
-	cairo_surface_flush(surface);
-	dest = cairo_image_surface_get_data(surface);
-	stride = cairo_image_surface_get_stride(surface);
-	offset=0;
-	for(y=0; y<height; y++) {
-		imagebuf = imaging -> image[y];
-		for(x=0; x<width; x++) {
-		    rgb = (unsigned char*)(imagebuf + x*4);
-            dest[offset + x*4 + 2] = rgb[0]*rgb[3]/256;//R
-            dest[offset + x*4 + 1] = rgb[1]*rgb[3]/256;//G
-            dest[offset + x*4] = rgb[2]*rgb[3]/256;//B
-            dest[offset + x*4 + 3] = rgb[3];//A
-			//resulted order BGRA
-        }
-		offset += stride;
-    }
-    cairo_surface_mark_dirty(surface);
-
-	Py_INCREF(Py_None);
-	return Py_None;
-}
-
 static
 PyMethodDef cairo_methods[] = {
-	{"get_path_from_cpath", cairo_GetPDPathFromPath, METH_VARARGS},
-	{"draw_rect", cairo_DrawRectangle, METH_VARARGS},
-	{"get_trafo", cairo_ConvertMatrixToTrafo, METH_VARARGS},
-	{"apply_trafo", cairo_ApplyTrafoToPath, METH_VARARGS},
-	{"get_pixel", cairo_GetSurfaceFirstPixel, METH_VARARGS},
-	{"draw_rgb_image", cairo_DrawRGBImage, METH_VARARGS},
-	{"draw_rgba_image", cairo_DrawRGBAImage, METH_VARARGS},
-	{NULL, NULL}
+	{"get_path_from_cpath", cairo_GetPDPathFromPath, METH_VARARGS, NULL},
+	{"draw_rect", cairo_DrawRectangle, METH_VARARGS, NULL},
+	{"get_trafo", cairo_ConvertMatrixToTrafo, METH_VARARGS, NULL},
+	{"apply_trafo", cairo_ApplyTrafoToPath, METH_VARARGS, NULL},
+	{"get_pixel", cairo_GetSurfaceFirstPixel, METH_VARARGS, NULL},
+	{NULL, NULL, 0, NULL}
 };
 
-void
-init_libcairo(void)
+static struct PyModuleDef _libcairo_module = {
+	PyModuleDef_HEAD_INIT, "_libcairo", NULL, -1, cairo_methods
+};
+
+PyMODINIT_FUNC
+PyInit__libcairo(void)
 {
-    Py_InitModule("_libcairo", cairo_methods);
-    Pycairo_IMPORT;
+	if (import_cairo() < 0) {
+		return NULL;
+	}
+	return PyModule_Create(&_libcairo_module);
 }
