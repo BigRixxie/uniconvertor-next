@@ -440,10 +440,7 @@ class TestCmsFunctions(unittest.TestCase):
 
 	def test32_get_profile_copyright(self):
 		name = libcms.cms_get_profile_copyright(self.outProfile)
-		if os.name=='nt':
-			self.assertEqual(name, '')
-		else:
-			self.assertEqual(name, 'Public Domain')
+		self.assertEqual(name, 'Public Domain')
 
 	#---Embedded profile related tests
 	def test33_get_embedded_profile(self):

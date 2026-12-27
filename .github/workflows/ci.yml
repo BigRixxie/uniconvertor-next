@@ -69,7 +69,8 @@ jobs:
         run: python -m pytest -n auto
         env:
           PANGOCAIRO_BACKEND: fc
-      # native fonts are used here
+      - name: Tests with native fonts
+        run: python -m pytest -n auto tests/test_conversion.py tests/test_samples.py
       - name: Command line
         run: |
           uniconvertor --parts
@@ -101,10 +102,15 @@ jobs:
         run: |
           python -m build --wheel --no-isolation
           python -m pip install --break-system-packages --no-deps dist/*.whl
+      # fontconfig looks for fonts there
+      - name: Install fonts
+        run: cp /ucrt64/share/fonts/TTF/DejaVu*.ttf "$(cygpath -W)/Fonts/"
       - name: Tests
         run: python -m pytest -n auto
         env:
           PANGOCAIRO_BACKEND: fc
+      - name: Tests with native fonts
+        run: python -m pytest -n auto tests/test_conversion.py tests/test_samples.py
       - name: Command line
         run: |
           uniconvertor --parts
