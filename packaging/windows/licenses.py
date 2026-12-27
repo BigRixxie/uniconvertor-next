@@ -98,6 +98,7 @@ MSYS2 project, listed below. Their licences are in the "licenses" directory.
 
 "Source" is the exact source of the package with patches and build scripts,
 published by MSYS2. Libraries can be replaced: they are separate DLL files.
+MSYS2 names jbigkit "GPL-2.0", its source allows also any later version.
 
 %s''' % '\n'.join(lines), encoding='utf-8', newline='\r\n')
 print('%d packages' % len(packages))

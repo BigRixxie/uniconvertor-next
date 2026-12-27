@@ -35,7 +35,8 @@ analysis = Analysis(
                                      filter=lambda n: 'libtrace' not in n)
     + collect_submodules('reportlab.pdfbase'),
     excludes=['tkinter', 'numpy', 'test', 'unittest', 'pydoc_data', 'PyQt5',
-              'PyQt6', 'PySide6', 'matplotlib', 'IPython', 'lxml'])
+              'PyQt6', 'PySide6', 'matplotlib', 'IPython', 'lxml',
+              'PIL._avif'])  # 25 MB of video codecs
 archive = PYZ(analysis.pure)
 program = EXE(archive, analysis.scripts, exclude_binaries=True,
               name='uniconvertor', console=True, upx=False,
