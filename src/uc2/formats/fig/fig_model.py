@@ -589,7 +589,7 @@ class FIGSpline(FIGModelObject):
                 line = loader.readln()
                 if line is None:
                     raise Exception('Line is corrupted')
-                items = map(float, line.split())
+                items = list(map(float, line.split()))
                 self.control_points.extend(items)
 
     def save(self, saver):

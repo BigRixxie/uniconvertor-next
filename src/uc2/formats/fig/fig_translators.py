@@ -124,6 +124,7 @@ class FIG_to_SK2_Translator(object):
         self.translate_page()
         self.translate_obj(self.fig_mt.childs, sk2_doc.config)
         self.apply_translate()
+        self.sk2_mt.do_update()
 
     def apply_translate(self):
         layer = self.sk2_mtds.get_layer(self.page)
@@ -143,7 +144,8 @@ class FIG_to_SK2_Translator(object):
 
     def translate_metainfo(self):
         metainfo = ['', '', '', '']
-        metainfo[3] = b64encode(self.fig_mtds.get_doc_metainfo())
+        metainfo[3] = b64encode(
+            self.fig_mtds.get_doc_metainfo().encode('utf-8')).decode('ascii')
         self.sk2_mtds.set_doc_metainfo(metainfo)
 
     def translate_page(self):
@@ -602,7 +604,8 @@ class SK2_to_FIG_Translator(object):
 
     def translate_pixmap(self, obj):
         obj.update()
-        doc_id = urlsafe_b64encode(self.fig_doc.doc_id)
+        doc_id = urlsafe_b64encode(
+            self.fig_doc.doc_id.encode('utf-8')).decode('ascii')
         idx = len(self.fig_doc.resources)
         filename = '{}-{}.png'.format(doc_id, idx)
         image_stream = crenderer.render([obj], self.sk2_doc.cms)
@@ -665,7 +668,7 @@ class SK2_to_FIG_Translator(object):
         if fill['area_fill'] == fig_const.NO_FILL:
             font_flags = font_flags | fig_const.HIDDEN_TEXT
 
-        text = obj.get_text().encode('utf-8')
+        text = obj.get_text()
 
         for idx, string in enumerate(text.splitlines()):
             point = libgeom.apply_trafo_to_point([0.0, -idx * font_size], trafo)
@@ -687,7 +690,7 @@ class SK2_to_FIG_Translator(object):
     def translate_metainfo(self):
         fields = ["Author", "License", "Keywords", "Notes"]
         metainfo = deepcopy(self.sk2_mt.metainfo)
-        metainfo[3] = b64decode(metainfo[3])
+        metainfo[3] = b64decode(metainfo[3]).decode('utf-8', 'replace')
         metainfo = ['%s: %s' % i for i in zip(fields, metainfo) if i[1]]
         self.fig_mtds.set_doc_metainfo(metainfo)
 
@@ -720,7 +723,7 @@ class SK2_to_FIG_Translator(object):
         paths = libgeom.apply_trafo_to_paths(curve.paths, trafo)
         # TODO: implement support behind flag
         for path in paths:
-            if all(map(lambda a: len(a) == 2, path[1])):
+            if all([len(a) == 2 for a in path[1]]):
                 self.add_polyline(path, **param)
             else:
                 # TODO: implement translate obj as spline
@@ -827,7 +830,7 @@ class SK2_to_FIG_Translator(object):
             hexcolor = cms.rgb_to_hexcolor(clr[1])
             fill_color = self.color_index(hexcolor)
             if pattern_type == sk2const.PATTERN_IMG:
-                for idx, sample in PATTERN.items():
+                for idx, sample in list(PATTERN.items()):
                     if sample == pattern:
                         area_fill = idx
                         break
@@ -845,7 +848,7 @@ class SK2_to_FIG_Translator(object):
 
     def init_pallet(self):
         self.pallet = {}
-        for idx, clr in FIG_COLORS.items():
+        for idx, clr in list(FIG_COLORS.items()):
             if idx >= 0:
                 hexcolor = cms.rgb_to_hexcolor(clr[1])
                 self.pallet[hexcolor] = idx
@@ -859,7 +862,7 @@ class SK2_to_FIG_Translator(object):
 
     def translate_pallet(self):
         base_color = max(FIG_COLORS.keys())
-        pallet = sorted(self.pallet.items(), key=lambda a: a[1], reverse=True)
+        pallet = sorted(list(self.pallet.items()), key=lambda a: a[1], reverse=True)
         for hexcolor, idx in pallet:
             if idx <= base_color:
                 break

@@ -172,7 +172,7 @@ def get_markup(header, params):
             markup += [(hdsz, 2, 'list length'),
                        (hdsz + 2, params_sz - 2, 'list of 2-byte elements'), ]
         elif element_id == cgm_const.COLOUR_VALUE_EXTENT:
-            sz = params_sz / 2
+            sz = params_sz // 2
             markup += [(hdsz, sz, 'bottom 3-member tuple'),
                        (hdsz + sz, sz, 'top 3-member tuple'), ]
         elif element_id == cgm_const.FONT_LIST:
@@ -187,12 +187,13 @@ def get_markup(header, params):
                         'font list pairs:\n'
                         '      1 byte - size of name\n'
                         '      (sz) bytes - name string\n\nFonts:\n  ' +
-                        '\n  '.join(fonts) + '\n' + '.' * 35), ]
+                        '\n  '.join(
+                            name.decode('latin-1') for name in fonts) + '\n' + '.' * 35), ]
         elif element_id == cgm_const.BEGIN_PICTURE:
             markup += [(hdsz, 1, 'text length'),
                        (hdsz + 1, params_sz - 1, 'description'), ]
         elif element_id == cgm_const.VDC_EXTENT:
-            sz = params_sz / 2
+            sz = params_sz // 2
             markup += [(hdsz, sz, 'VDC lower left point'),
                        (hdsz + sz, sz, 'VDC upper right point'), ]
         elif element_id == cgm_const.SCALING_MODE:
@@ -226,11 +227,11 @@ def get_markup(header, params):
         elif element_id == cgm_const.POLYGON_SET:
             markup += [(hdsz, params_sz, 'point + 2 byte flag pairs'), ]
         elif element_id == cgm_const.RECTANGLE:
-            sz = params_sz / 2
+            sz = params_sz // 2
             markup += [(hdsz, sz, 'rect lower left point'),
                        (hdsz + sz, sz, 'rect upper right point'), ]
         elif element_id == cgm_const.CIRCLE:
-            sz = params_sz / 3
+            sz = params_sz // 3
             markup += [(hdsz, sz, 'center x'),
                        (hdsz + sz, sz, 'center y'),
                        (hdsz + 2 * sz, sz, 'radius'), ]

@@ -16,10 +16,10 @@
 #  along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 from PIL import Image
-from cStringIO import StringIO
+from io import BytesIO
 from copy import deepcopy
 
-import model
+from . import model
 from uc2 import uc2const, libgeom, libimg, sk2const
 from uc2.formats.sk1 import sk1_const
 from uc2.formats.sk2 import sk2_model
@@ -277,7 +277,7 @@ class SK1_to_SK2_Translator(object):
         return dest_curve
 
     def translate_text(self, dest_parent, source_text):
-        text = source_text.text.encode('utf-8')
+        text = source_text.text
         trafo = list(source_text.trafo)
         if len(source_text.trafo) == 2:
             trafo = [1.0, 0.0, 0.0, 1.0] + trafo

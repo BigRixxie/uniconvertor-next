@@ -27,7 +27,7 @@ class CgmFolder(BinaryModelObject):
 
     def __init__(self):
         self.childs = []
-        self.chunk = ''
+        self.chunk = b''
 
     def resolve(self, name=''):
         sz = '%d' % len(self.childs)
@@ -85,7 +85,7 @@ class CgmDefReplacement(CgmElement):
     def __init__(self, command_header, params):
         CgmElement.__init__(self, command_header, params)
         self.childs = []
-        self.params = ''
+        self.params = b''
         self.chunk = command_header
         self.cgm_folder_name = cgm_const.CGM_ID[self.element_id]
         self.parse_childs(params)
@@ -113,7 +113,7 @@ ID_TO_CLS = {
 
 def padding(params):
     sz = len(params)
-    return params + '\x00' if sz > (sz // 2) * 2 else params
+    return params + b'\x00' if sz > (sz // 2) * 2 else params
 
 
 def element_factory(header, params):

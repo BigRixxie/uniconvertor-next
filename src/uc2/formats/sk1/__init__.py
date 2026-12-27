@@ -56,4 +56,4 @@ def check_sk1(path):
     fileptr = get_fileptr(path)
     string = fileptr.read(7)
     fileptr.close()
-    return string == '##sK1 1'
+    return string == b'##sK1 1'

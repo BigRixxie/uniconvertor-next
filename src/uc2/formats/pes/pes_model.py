@@ -120,9 +120,9 @@ class PesThumbnail(BasePesModel):
 
     def update_for_sword(self):
         self.cache_fields = []
-        for i in range(0, len(self.chunk)/6):
+        for i in range(0, len(self.chunk) // 6):
             j = i * 6
-            s = ' '.join('{:08b}'.format(ord(x))[::-1] for x in self.chunk[j:j+6])
+            s = ' '.join('{:08b}'.format(x)[::-1] for x in self.chunk[j:j+6])
             self.cache_fields.append((i*6, 6, s))
 
 

@@ -37,7 +37,7 @@ class ModelObject(object):
     def destroy(self):
         for child in self.childs:
             child.destroy()
-        for item in self.__dict__.keys():
+        for item in self.__dict__:
             self.__dict__[item] = None
 
     def update(self):
@@ -103,7 +103,7 @@ class TaggedModelObject(ModelObject):
 
 
 class BinaryModelObject(ModelObject):
-    chunk = ''
+    chunk = b''
     cache_fields = []
 
     def save(self, saver):
@@ -186,8 +186,7 @@ class ModelPresenter(object):
             self.send_info(_('Saving is started...'))
             self.saver.save(self, filename, fileptr)
         except Exception as e:
-            msg = _('Error while saving') + ' ' + filename + ' %s'
-            LOG.error(msg)
+            LOG.error(_('Error while saving') + ' %s', filename)
             LOG.exception(e)
             raise
 
@@ -202,8 +201,6 @@ class ModelPresenter(object):
         if self.model is not None:
             self.model.destroy()
         self.model = None
-        filename = filename.encode('utf-8') \
-            if isinstance(filename, unicode) else filename
         model_name = uc2const.FORMAT_NAMES[self.cid]
         self.send_ok(_('<%s> document model is destroyed for %s') %
                      (model_name, filename))
@@ -215,7 +212,7 @@ class ModelPresenter(object):
             except Exception as e:
                 msg = _('Cache clearing is unsuccessful')
                 self.send_error(msg)
-                LOG.warn(msg + ' %s', e)
+                LOG.warning(msg + ' %s', e)
                 LOG.exception(e)
 
     def update_msg(self, val):

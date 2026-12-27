@@ -18,11 +18,12 @@
 import os
 from PIL import Image
 from base64 import b64decode, b64encode
-from cStringIO import StringIO
+from io import BytesIO
 from copy import deepcopy
 
 from uc2 import _, uc2const
 from uc2.formats.generic import TextModelObject
+from uc2.utils import pyliteral
 from uc2.formats.sk import sk_const
 from uc2.utils import fsutils
 
@@ -183,11 +184,11 @@ class SKLayout(SKModelObject):
         SKModelObject.__init__(self)
 
     def update(self):
-        if self.format in sk_const.PAGE_FORMATS.keys():
+        if self.format in sk_const.PAGE_FORMATS:
             args = (self.format, self.orientation)
         else:
             args = (self.size, self.orientation)
-        self.string = 'layout' + args.__str__() + '\n'
+        self.string = 'layout' + pyliteral.dumps(args) + '\n'
 
 
 class SKLayer(SKModelObject):
@@ -220,7 +221,7 @@ class SKLayer(SKModelObject):
     def update(self):
         args = (self.name, self.visible, self.printable, self.locked,
                 self.outlined, self.layer_color)
-        self.string = 'layer' + args.__str__() + '\n'
+        self.string = 'layer' + pyliteral.dumps(args) + '\n'
 
 
 class SKGuideLayer(SKModelObject):
@@ -253,7 +254,7 @@ class SKGuideLayer(SKModelObject):
     def update(self):
         args = (self.name, self.visible, self.printable, self.locked,
                 self.outlined, self.layer_color)
-        self.string = 'guidelayer' + args.__str__() + '\n'
+        self.string = 'guidelayer' + pyliteral.dumps(args) + '\n'
 
 
 class SKGrid(SKModelObject):
@@ -290,7 +291,7 @@ class SKGrid(SKModelObject):
 
     def update(self):
         args = (self.geometry, self.visible, self.grid_color, self.name)
-        self.string = 'grid' + args.__str__() + '\n'
+        self.string = 'grid' + pyliteral.dumps(args) + '\n'
 
 
 class SKGuide(SKModelObject):
@@ -312,7 +313,7 @@ class SKGuide(SKModelObject):
 
     def update(self):
         args = (self.position, self.orientation)
-        self.string = 'guide' + args.__str__() + '\n'
+        self.string = 'guide' + pyliteral.dumps(args) + '\n'
 
 
 # --- PROPERTIES OBJECTS
@@ -370,7 +371,7 @@ class MultiGradient:
         return MultiGradient(deepcopy(self.colors))
 
     def write_content(self, fileobj):
-        val = self.colors.__str__()
+        val = pyliteral.dumps(self.colors)
         write = fileobj.write
         write('gl(' + val + ')\n')
 
@@ -475,8 +476,8 @@ class HatchingPattern(Pattern):
                                width)
 
     def write_content(self, fileptr):
-        color = self.foreground.__str__()
-        background = self.background.__str__()
+        color = pyliteral.dumps(self.foreground)
+        background = pyliteral.dumps(self.background)
         # TODO: check spacing field
         fileptr.write('phs(%s,%s,%g,%g,%g,%g)\n'
                       % (color, background,
@@ -509,15 +510,15 @@ class ImageTilePattern(Pattern):
         if self.image:
             fileptr.write('bm(%d)\n' % self.bid)
 
-            image_stream = StringIO()
+            image_stream = BytesIO()
             if self.raw_image.mode == "CMYK":
                 self.raw_image.save(image_stream, 'JPEG', quality=100)
             else:
                 self.raw_image.save(image_stream, 'PNG')
-            fileptr.write(b64encode(image_stream.getvalue()))
+            fileptr.write(b64encode(image_stream.getvalue()).decode('ascii'))
 
             fileptr.write('-\n')
-            val = (self.bid, self.trafo.coeff()).__str__()
+            val = pyliteral.dumps((self.bid, self.trafo.coeff()))
             fileptr.write('pit' + val + '\n')
 
 
@@ -559,7 +560,7 @@ class Style:
             self.font = None
             self.font_size = 12.0
         else:
-            for key, value in kw.items():
+            for key, value in list(kw.items()):
                 setattr(self, key, value)
 
     def copy(self):
@@ -595,7 +596,7 @@ class Style:
 
     def __str__(self):
         result = '<uc2.formats.sk1.model.Style instance>:\n'
-        for item in self.__dict__.keys():
+        for item in self.__dict__:
             result += item + '=' + str(self.__dict__[item]) + '\n'
         return result
 
@@ -606,7 +607,7 @@ class Style:
             if pattern is EmptyPattern:
                 write('fe()\n')
             elif isinstance(pattern, SolidPattern):
-                write('fp(' + pattern.color.__str__() + ')\n')
+                write('fp(' + pyliteral.dumps(pattern.color) + ')\n')
             else:
                 pattern.write_content(fileobj)
                 write('fp()\n')
@@ -617,7 +618,7 @@ class Style:
             if pattern is EmptyPattern:
                 write('le()\n')
             elif isinstance(pattern, SolidPattern):
-                write('lp(' + pattern.color.__str__() + ')\n')
+                write('lp(' + pyliteral.dumps(pattern.color) + ')\n')
             else:
                 pattern.write_content(fileobj)
                 write('lp()\n')
@@ -628,15 +629,15 @@ class Style:
         if not self.line_join == sk_const.JoinMiter:
             write('lj(%d)\n' % self.line_join)
         if self.line_dashes:
-            write('ld(' + self.line_dashes.__str__() + ')\n')
+            write('ld(' + pyliteral.dumps(self.line_dashes) + ')\n')
         if self.line_arrow1:
             if self.line_arrow1 is not None:
-                write('la1(' + self.line_arrow1.__str__() + ')\n')
+                write('la1(' + pyliteral.dumps(self.line_arrow1) + ')\n')
             else:
                 write('la1()\n')
         if self.line_arrow2:
             if self.line_arrow2 is not None:
-                write('la2(' + self.line_arrow2.__str__() + ')\n')
+                write('la2(' + pyliteral.dumps(self.line_arrow2) + ')\n')
             else:
                 write('la2()\n')
         if self.font:
@@ -709,10 +710,10 @@ class SKRectangle(SKModelObject):
     def update(self):
         if self.radius1 == self.radius2 == 0:
             args = self.trafo.coeff()
-            self.string = 'r' + args.__str__() + '\n'
+            self.string = 'r' + pyliteral.dumps(args) + '\n'
         else:
             args = self.trafo.coeff() + (self.radius1, self.radius2)
-            self.string = 'r' + args.__str__() + '\n'
+            self.string = 'r' + pyliteral.dumps(args) + '\n'
 
 
 class SKEllipse(SKModelObject):
@@ -747,11 +748,11 @@ class SKEllipse(SKModelObject):
     def update(self):
         if self.start_angle == self.end_angle:
             args = self.trafo.coeff()
-            self.string = 'e' + args.__str__() + '\n'
+            self.string = 'e' + pyliteral.dumps(args) + '\n'
         else:
             args = self.trafo.coeff() + (
                 self.start_angle, self.end_angle, self.arc_type)
-            self.string = 'e' + args.__str__() + '\n'
+            self.string = 'e' + pyliteral.dumps(args) + '\n'
 
 
 class SKPolyBezier(SKModelObject):
@@ -784,14 +785,14 @@ class SKPolyBezier(SKModelObject):
 
     def add_line(self, point):
         x, y = point
-        self.string += 'bs' + (x, y, 0).__str__() + '\n'
+        self.string += 'bs' + pyliteral.dumps((x, y, 0)) + '\n'
 
     def add_segment(self, point):
         point0, point1, point2, cont = point
         args = (
             point0[0], point0[1], point1[0], point1[1], point2[0], point2[1],
             cont)
-        self.string += 'bc' + args.__str__() + '\n'
+        self.string += 'bc' + pyliteral.dumps(args) + '\n'
 
     def update(self):
         self.string = 'b()\n'
@@ -836,7 +837,7 @@ class SKText(SKModelObject):
 
     def update(self):
         args = (self.text, self.trafo, self.horiz_align, self.vert_align)
-        self.string = 'txt' + args.__str__() + '\n'
+        self.string = 'txt' + pyliteral.dumps(args) + '\n'
 
 
 class SKBitmapData(SKModelObject):
@@ -857,12 +858,16 @@ class SKBitmapData(SKModelObject):
         SKModelObject.__init__(self)
 
     def read_data(self, fileptr):
-        raw = ''
+        raw = b''
         while True:
-            line = fileptr.readline().strip()
-            if line == '-': break
+            line = fileptr.readline()
+            if not line:
+                raise IOError('Unexpected end of file')
+            line = line.strip()
+            if line == b'-':
+                break
             raw += line
-        self.raw_image = Image.open(StringIO(b64decode(raw)))
+        self.raw_image = Image.open(BytesIO(b64decode(raw)))
         self.raw_image.load()
 
     def load_data(self, image_path):
@@ -899,15 +904,15 @@ class SKImage(SKModelObject):
     def update(self):
         if self.image and not self.bid:
             self.bid = id(self.image)
-        self.string = 'im' + (self.trafo.coeff(), self.bid).__str__() + '\n'
+        self.string = 'im' + pyliteral.dumps((self.trafo.coeff(), self.bid)) + '\n'
 
     def write_content(self, fileptr):
         if self.image:
             fileptr.write('bm(%d)\n' % (self.bid))
 
-            image_stream = StringIO()
+            image_stream = BytesIO()
             self.image.save(image_stream, 'PNG')
-            fileptr.write(b64encode(image_stream.getvalue()))
+            fileptr.write(b64encode(image_stream.getvalue()).decode('ascii'))
 
             fileptr.write('-\n')
             fileptr.write(self.string)

@@ -71,10 +71,10 @@ def check_soc(path):
     i = 0
     while i < 20:
         line = fileptr.readline()
-        if not line.find(SOC_PAL_TAG) == -1:
+        if not line.find(SOC_PAL_TAG.encode()) == -1:
             ret = True
             break
-        if not line.find(SOC_PAL_OO_TAG) == -1:
+        if not line.find(SOC_PAL_OO_TAG.encode()) == -1:
             ret = True
             break
         i += 1

@@ -36,21 +36,21 @@ class RiffModelObject(BinaryModelObject):
     http://en.wikipedia.org/wiki/Resource_Interchange_File_Format
     """
 
-    identifier = ''
-    chunk_tag = ''
+    identifier = b''
+    chunk_tag = b''
     chunk_size = 0
-    version = ''
+    version = b''
 
     def resolve(self):
         name = ''
         if self.chunk_tag:
-            name = '<%s>' % self.chunk_tag
+            name = '<%s>' % self.chunk_tag.decode('latin-1')
         if self.cid < RIFF_OBJECT:
             return False, name, str(self.chunk_size)
         return True, name, str(self.chunk_size)
 
     def get_chunk(self):
-        chunk = ''
+        chunk = b''
         for child in self.childs:
             chunk += child.get_chunk()
         chunk = self.chunk + chunk
@@ -86,7 +86,7 @@ class RiffList(RiffModelObject):
     def __init__(self, chunk):
         self.childs = []
         self.chunk = chunk
-        self.identifier = 'LIST'
+        self.identifier = b'LIST'
         self.chunk_tag = self.chunk[8:12]
         self.chunk_size = dword2py_int(chunk[4:8])
         self.cache_fields = [
@@ -100,7 +100,7 @@ class RiffRootList(RiffList):
     """
     Root RIFF model list.
     The class provides root RIFF list features. According to RIFF specification
-    the object has always 'RIFF' identifier. The root list size is a file
+    the object has always b'RIFF' identifier. The root list size is a file
     size excluding the list header 12 bytes.
 
     Details about RIFF format:
@@ -109,9 +109,9 @@ class RiffRootList(RiffList):
 
     cid = RIFF_ROOT
 
-    def __init__(self, chunk=''):
+    def __init__(self, chunk=b''):
         if not chunk:
-            chunk = 'RIFF' + py_int2dword(4) + 'riff'
+            chunk = b'RIFF' + py_int2dword(4) + b'riff'
         RiffList.__init__(self, chunk)
         self.version = self.chunk_tag
 
@@ -199,8 +199,8 @@ class RiffPackObject(RiffObject):
 
 
 TAG_TO_CLASS = {
-    'RIFF': RiffRootList,
-    'LIST': RiffList,
-    'pack': RiffPackObject,
+    b'RIFF': RiffRootList,
+    b'LIST': RiffList,
+    b'pack': RiffPackObject,
     'generic': RiffObject
 }

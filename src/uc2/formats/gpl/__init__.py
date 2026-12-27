@@ -69,4 +69,4 @@ def check_gpl(path):
     fileptr = get_fileptr(path)
     string = fileptr.read(len(GPL_HEADER))
     fileptr.close()
-    return string == GPL_HEADER
+    return string == GPL_HEADER.encode()

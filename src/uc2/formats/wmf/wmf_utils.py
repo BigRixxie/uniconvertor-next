@@ -18,6 +18,7 @@
 import math
 from struct import unpack, pack
 
+from uc2 import utils
 from uc2.formats.wmf import wmf_const
 
 
@@ -156,7 +157,7 @@ def get_data(fmt, chunk):
 
 
 def rnd2int(val):
-    return int(round(val))
+    return utils.round_int(val)
 
 
 def rndpoint(point):
@@ -164,8 +165,4 @@ def rndpoint(point):
 
 
 def parse_nt_string(ntstring):
-    ret = ''
-    for item in ntstring:
-        if item == '\x00': break
-        ret += item
-    return ret
+    return ntstring.split(b'\x00')[0].decode('latin-1')

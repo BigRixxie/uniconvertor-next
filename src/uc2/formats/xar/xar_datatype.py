@@ -49,13 +49,13 @@ class BitField(object):
             yield val.get('id'), self.__getattr__(val.get('id'))
 
     def __getattr__(self, item):
-        for key, val in self.bitfield.items():
+        for key, val in list(self.bitfield.items()):
             if item == val.get('id'):
                 return bool(self.val & 2 ** key)
 
     def __setattr__(self, name, value):
         if self.bitfield:
-            for index, val in self.bitfield.items():
+            for index, val in list(self.bitfield.items()):
                 if name == val.get('id'):
                     mask = 1 << index
                     if value:
@@ -164,11 +164,11 @@ def unpack_u4(data, offset=0, bitfield=None, **kw):
     return val
 
 
-def unpack_3s(data, offset=0, encoding=None, **kw):  # XXX
+def unpack_3s(data, offset=0, encoding=None, **kw):  # encoding is always hex
     string = data[offset:offset + 3]
     data = packer_s3_le.unpack(string)[0]
     if encoding:
-        data = data.encode(encoding)
+        data = data.hex()
     return data
 
 
@@ -188,14 +188,14 @@ def read_string(data, offset=0, **kw):
     size = idx - offset
     size = (size + 1) // 2 * 2
     string = data[offset:offset + size]
-    string = string.decode('utf_16_le').encode('utf-8')
+    string = string.decode('utf_16_le')
     return size + 2, string
 
 
 def read_ascii_string(data, offset=0, **kw):
     idx = data.index(b'\0', offset)
     size = idx - offset
-    return size + 1, data[offset:offset + size]
+    return size + 1, data[offset:offset + size].decode('latin-1')
 
 
 def read_verb_and_coord_list(data, offset=0, **kw):
@@ -285,20 +285,18 @@ def pack_u4(data, **kw):
 
 
 def pack_3s(data, encoding=None, **kw):
-    data = data or b''
+    data = data or ('000000' if encoding else b'\0\0\0')
     if encoding:
-        data = data.decode(encoding)
+        data = bytes.fromhex(data)
     return packer_s3_le.pack(data)
 
 
 def pack_string(data, **kw):
-    data = data or b''
-    return data + b'\0\0'
+    return (data or '').encode('utf_16_le') + b'\0\0'
 
 
 def pack_ascii_string(data, **kw):
-    data = data or b''
-    return data + b'\0'
+    return (data or '').encode('latin-1', 'replace') + b'\0'
 
 
 def pack_coord(data, **kw):

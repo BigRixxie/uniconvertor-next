@@ -40,7 +40,7 @@ def check_xml_(path):
     i = 0
     while i < 20:
         line = fileptr.readline()
-        if not line.find('<?xml ') == -1:
+        if not line.find(b'<?xml ') == -1:
             ret = True
             break
         i += 1

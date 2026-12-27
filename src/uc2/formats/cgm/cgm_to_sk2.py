@@ -91,7 +91,7 @@ class CGM_to_SK2_Translator(object):
         if not chunk:
             return '', chunk
         sz = utils.byte2py_int(chunk[0])
-        title = chunk[1:1 + sz]
+        title = chunk[1:1 + sz].decode('latin-1')
         return title, chunk[1 + sz:]
 
     def read_real(self, chunk, precision=None):
@@ -315,7 +315,7 @@ class CGM_to_SK2_Translator(object):
         bits = self.read_int(element.params)[0]
         if bits not in (8, 16, 24, 32):
             raise Exception('Unsupported %d-bit integer precision' % bits)
-        self.cgm['intsize'] = bits / 8
+        self.cgm['intsize'] = bits // 8
         self.cgm['intprec'] = self.cgm['intsize'] - 1
 
     # 0x10a0
@@ -334,7 +334,7 @@ class CGM_to_SK2_Translator(object):
         bits = self.read_int(element.params)[0]
         if bits not in (8, 16, 24, 32):
             raise Exception('Unsupported %d-bit index precision' % bits)
-        self.cgm['inxsize'] = bits / 8
+        self.cgm['inxsize'] = bits // 8
         self.cgm['inxprec'] = self.cgm['inxsize'] - 1
 
     # 0x10e0
@@ -417,7 +417,7 @@ class CGM_to_SK2_Translator(object):
     def _vdc_integer_precision(self, element):
         bit_depth = self.read_int(element.params)[0]
         if bit_depth in (8, 16, 24, 32):
-            self.cgm['vdc.intsize'] = bit_depth / 8
+            self.cgm['vdc.intsize'] = bit_depth // 8
             self.cgm['vdc.intprec'] = self.cgm['vdc.intsize'] - 1
             if self.cgm['vdc.type'] == 0:
                 self.cgm['vdc.size'] = self.cgm['vdc.intsize']
@@ -515,7 +515,7 @@ class CGM_to_SK2_Translator(object):
         paths = []
         path = [None, [], sk2const.CURVE_CLOSED]
         chunk = element.params
-        for _i in range(len(chunk) / (2 * self.cgm['vdc.size'] + 2)):
+        for _i in range(len(chunk) // (2 * self.cgm['vdc.size'] + 2)):
             point, chunk = self.read_point(chunk)
             flag, chunk = self.read_enum(chunk)
             if not path[0]:

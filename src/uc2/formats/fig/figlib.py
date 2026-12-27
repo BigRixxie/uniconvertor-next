@@ -38,12 +38,17 @@ def octal_escape(char):
     return char if 1 < code <= 127 else '\\{:03o}'.format(code)
 
 
+# FIG has octal codes and escaped backslash only
+ESCAPED = re.compile(r'\\(?:([0-7]{3})|\\)')
+
+
 def un_escape(source):
-    return source.decode("unicode-escape").encode('utf-8')
+    return ESCAPED.sub(lambda m: chr(int(m.group(1), 8)) if m.group(1) else '\\',
+                       source.decode('latin-1'))
 
 
 def escape(encoded):
-    return ''.join(octal_escape(c) for c in encoded.decode('utf-8'))
+    return ''.join(octal_escape(c) for c in encoded)
 
 
 def unpack(fmt, string):
@@ -135,7 +140,7 @@ def font(font_family, font_face):
         font_name = '{}-{}'.format(font_family, ''.join(font_face))
     else:
         font_name = font_family
-    for font_idx, base_fn in fig_const.PS_FONT.items():
+    for font_idx, base_fn in list(fig_const.PS_FONT.items()):
         base_fn = base_fn.replace('Demi', 'Bold')
         if font_name == base_fn:
             return font_idx

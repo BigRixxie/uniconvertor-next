@@ -53,7 +53,7 @@ class SOC_Saver(AbstractSaver):
             pal_attr = SOC_PAL_OO_ATTRS
 
         line = '<%s' % pal_tag
-        for item in pal_attr.keys():
+        for item in pal_attr:
             line += ' %s="%s"' % (item, pal_attr[item])
         self.writeln(line + '>')
 

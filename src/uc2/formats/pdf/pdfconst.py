@@ -16,7 +16,7 @@
 #  along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 
-PDF_SIGNATURE = '%PDF-1'
+PDF_SIGNATURE = b'%PDF-1'
 
 PDF_1_4 = ((1, 4), '')
 PDF_1_5 = ((1, 5), '')

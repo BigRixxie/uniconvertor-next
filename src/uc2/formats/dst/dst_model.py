@@ -120,25 +120,25 @@ class DstHeader(BaseDstModel):
 
     def deserialize(self):
         self.metadata = {}
-        for i in self.chunk.split('\r'):
-            if i[2] == ':':
+        for i in self.chunk.decode('latin-1').split('\r'):
+            if i[2:3] == ':':
                 key, val = i.split(':', 1)
                 self.metadata[key] = val.replace(' ', '')
 
     def serialize(self):
         header_template = (
-            b"LA:{LA:<16}\r" +
-            b"ST:{ST:>7d}\r" +
-            b"CO:{CO:>3d}\r" +
-            b"+X:{+X:>5d}\r" +
-            b"-X:{-X:>5d}\r" +
-            b"+Y:{+Y:>5d}\r" +
-            b"-Y:{-Y:>5d}\r" +
-            b"AX:{AX:=+6d}\r" +
-            b"AY:{AY:=+6d}\r" +
-            b"MX:{MX:=+6d}\r" +
-            b"MY:{MY:=+6d}\r" +
-            b"PD:{PD:9s}\r"
+            "LA:{LA:<16}\r" +
+            "ST:{ST:>7d}\r" +
+            "CO:{CO:>3d}\r" +
+            "+X:{+X:>5d}\r" +
+            "-X:{-X:>5d}\r" +
+            "+Y:{+Y:>5d}\r" +
+            "-Y:{-Y:>5d}\r" +
+            "AX:{AX:=+6d}\r" +
+            "AY:{AY:=+6d}\r" +
+            "MX:{MX:=+6d}\r" +
+            "MY:{MY:=+6d}\r" +
+            "PD:{PD:9s}\r"
         )
         metadata = self.metadata or {}
         self.metadata = metadata
@@ -155,7 +155,7 @@ class DstHeader(BaseDstModel):
         metadata.setdefault('MY', 0)
         metadata.setdefault('PD', "******")
 
-        header = header_template.format(**metadata)
+        header = header_template.format(**metadata).encode('ascii')
         header += dst_const.DATA_TERMINATOR
 
         spaces = dst_const.DST_HEADER_SIZE - len(header)
@@ -183,8 +183,7 @@ class DstCmd(BaseDstModel):
 
     def update_for_sword(self):
         self.cache_fields = []
-        for i, c in enumerate(self.chunk, 0):
-            d = dst_datatype.packer_b.unpack(c)[0]
+        for i, d in enumerate(self.chunk):
             field = (i, 1, "d{} {:08b}".format(i+1, d))
             self.cache_fields.append(field)
 

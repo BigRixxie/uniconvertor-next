@@ -174,8 +174,9 @@ class DST_to_SK2_Translator(object):
                 processor.move(cmd.dx, cmd.dy)
 
     def handle_doc_metainfo(self, rec):
-        metainfo = [b'', b'', b'', b'']
-        metainfo[3] = b64encode(rec.chunk.split(dst_const.DATA_TERMINATOR)[0])
+        metainfo = ['', '', '', '']
+        metainfo[3] = b64encode(
+            rec.chunk.split(dst_const.DATA_TERMINATOR)[0]).decode('ascii')
         self.sk2_mtds.set_doc_metainfo(metainfo)
 
     def handle_change_color(self, _rec=None):

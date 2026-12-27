@@ -18,7 +18,7 @@
 import logging
 from importlib import import_module
 
-from fallback import fallback_check, im_loader
+from .fallback import fallback_check, im_loader
 from uc2 import events, msgconst
 from uc2 import uc2const
 from uc2.utils import fsutils

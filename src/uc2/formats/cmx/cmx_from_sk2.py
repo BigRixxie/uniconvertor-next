@@ -80,6 +80,9 @@ class SK2_to_CMX_Translator(object):
         kwargs['identifier'] = cmx_id
         return cmx_model.make_cmx_chunk(self.cmx_cfg, **kwargs)
 
+    def _encode(self, text):
+        return text.encode(self.cmx_cfg.fallback_encoding, 'replace')
+
     def _int2word(self, val):
         return utils.py_int2signed_word(int(val * self.coef), self.rifx)
 
@@ -88,7 +91,7 @@ class SK2_to_CMX_Translator(object):
 
     def _add_color(self, color):
         doc_cms = self.sk2_doc.cms
-        rclr = self.cmx_model.chunk_map['rclr']
+        rclr = self.cmx_model.chunk_map[b'rclr']
         clr = (5, 5, (0, 0, 0))  # Fallback RGB black
         if color[0] == uc2const.COLOR_RGB:
             model = cmx_const.COLOR_MODELS.index(cmx_const.CMX_RGB)
@@ -108,7 +111,7 @@ class SK2_to_CMX_Translator(object):
         return rclr.add_color(clr)
 
     def _add_line_style(self, outline):
-        rott = self.cmx_model.chunk_map['rott']
+        rott = self.cmx_model.chunk_map[b'rott']
         linestyle = (0x01, 0x00)
         if outline:
             spec = 0x02
@@ -119,7 +122,7 @@ class SK2_to_CMX_Translator(object):
         return rott.add_linestyle(linestyle)
 
     def _add_pen(self, outline):
-        rpen = self.cmx_model.chunk_map['rpen']
+        rpen = self.cmx_model.chunk_map[b'rpen']
         width = int(self.coef * outline[1])
         aspect = 100
         angle = 0
@@ -127,11 +130,11 @@ class SK2_to_CMX_Translator(object):
         return rpen.add_pen((width, aspect, angle, matrix_flag))
 
     def _add_dash(self, outline):
-        rdot = self.cmx_model.chunk_map['rdot']
-        return rdot.add_dashes([] + outline[3])
+        rdot = self.cmx_model.chunk_map[b'rdot']
+        return rdot.add_dashes([int(val) for val in outline[3]])
 
     def _add_outline(self, outline):
-        rotl = self.cmx_model.chunk_map['rotl']
+        rotl = self.cmx_model.chunk_map[b'rotl']
         linestyle = self._add_line_style(outline)
         screen = 1
         color = self._add_color(outline[2])
@@ -143,7 +146,7 @@ class SK2_to_CMX_Translator(object):
 
     def _make_bbox(self, bbox):
         x0, y0, x1, y1 = bbox
-        return x0 * self.coef, y1 * self.coef, x1 * self.coef, y0 * self.coef
+        return [int(val * self.coef) for val in (x0, y1, x1, y0)]
 
     def make_template(self):
         self.rifx = self.cmx_cfg.rifx
@@ -190,7 +193,7 @@ class SK2_to_CMX_Translator(object):
 
     def translate_doc(self):
         index = 0
-        cont_obj = self.cmx_model.chunk_map['cont']
+        cont_obj = self.cmx_model.chunk_map[b'cont']
         cmx_pages = self.cmx_model.chunk_map['pages']
         for page in self.sk2_mtds.get_pages():
             cmx_page = cmx_pages[index][0]
@@ -211,7 +214,7 @@ class SK2_to_CMX_Translator(object):
             'page_number': page_num,
             'flags': 0,
             'bbox': (0, 0, 0, 0),
-            'tail': '\x00\x00\x01\x00\x00\x00',
+            'tail': b'\x00\x00\x01\x00\x00\x00',
         }
         page_instr = mkinstr(self.cmx_cfg,
                              identifier=cmx_const.BEGIN_PAGE, **kwargs)
@@ -226,8 +229,8 @@ class SK2_to_CMX_Translator(object):
                 'layer_number': layer_count,
                 'flags': 0,
                 'tally': 0,
-                'layer_name': layer.name,
-                'tail': '\x01\x00\x00',
+                'layer_name': self._encode(layer.name),
+                'tail': b'\x01\x00\x00',
             }
             layer_instr = mkinstr(self.cmx_cfg,
                                   identifier=cmx_const.BEGIN_LAYER, **kwargs)
@@ -250,7 +253,7 @@ class SK2_to_CMX_Translator(object):
         if obj.is_group and obj.childs:
             kwargs = {
                 'bbox': (0, 0, 0, 0),
-                'tail': '\x00\x00',
+                'tail': b'\x00\x00',
             }
             group_instr = mkinstr(self.cmx_cfg,
                                   identifier=cmx_const.BEGIN_GROUP, **kwargs)
@@ -336,7 +339,7 @@ class SK2_to_CMX_Translator(object):
 
                 attrs['bbox'] = self._make_bbox(curve.cache_bbox)
 
-                attrs['tail'] = ''
+                attrs['tail'] = b''
 
                 curve_instr = mkinstr(self.cmx_cfg,
                                       identifier=cmx_const.POLYCURVE, **attrs)
@@ -357,11 +360,11 @@ class SK2_to_CMX_Translator(object):
         keys = metainfo[2] or ''
         notes = metainfo[3] or self._default_notes()
 
-        info.add(self.make_el(cmx_const.IKEY_ID, text=keys))
-        info.add(self.make_el(cmx_const.ICMT_ID, text=notes))
+        info.add(self.make_el(cmx_const.IKEY_ID, text=self._encode(keys)))
+        info.add(self.make_el(cmx_const.ICMT_ID, text=self._encode(notes)))
 
     def index_model(self):
-        indx = self.cmx_model.chunk_map['indx']
+        indx = self.cmx_model.chunk_map[b'indx']
         ixlrs = self.index_ixlr()
         indx.do_update()
         ixtl = self.index_ixtl(ixlrs)
@@ -374,7 +377,7 @@ class SK2_to_CMX_Translator(object):
         index = 1
         ixlrs = []
         cmx_pages = self.cmx_model.chunk_map['pages']
-        indx = self.cmx_model.chunk_map['indx']
+        indx = self.cmx_model.chunk_map[b'indx']
         for item in cmx_pages:
             kwargs = {
                 'page': index,
@@ -403,7 +406,7 @@ class SK2_to_CMX_Translator(object):
         ixlrs.reverse()
         for item in ixlrs:
             kwargs['records'].append(item.get_offset())
-        indx = self.cmx_model.chunk_map['indx']
+        indx = self.cmx_model.chunk_map[b'indx']
         ixtl = cmx_model.make_cmx_chunk(
             self.cmx_cfg, identifier=cmx_const.IXTL_ID, **kwargs)
         indx.add(ixtl)
@@ -423,7 +426,7 @@ class SK2_to_CMX_Translator(object):
             ref_offset = page[1].get_offset()
             kwargs['records'].append(
                 (page_offset, ixl_offset, thmb_offset, ref_offset))
-        indx = self.cmx_model.chunk_map['indx']
+        indx = self.cmx_model.chunk_map[b'indx']
         ixpg = cmx_model.make_cmx_chunk(
             self.cmx_cfg, identifier=cmx_const.IXPG_ID, **kwargs)
         indx.add(ixpg)
@@ -448,56 +451,56 @@ class SK2_to_CMX_Translator(object):
         recs.append((cmx_const.MASTER_LAYER_TABLE, offset))
 
         # Outline Description Section
-        if 'rotl' in self.cmx_model.chunk_map:
-            offset = self.cmx_model.chunk_map['rotl'].get_offset()
+        if b'rotl' in self.cmx_model.chunk_map:
+            offset = self.cmx_model.chunk_map[b'rotl'].get_offset()
             recs.append((cmx_const.OUTLINE_DESCRIPTION_SECTION, offset))
 
         # Line Style Description Section
-        if 'rott' in self.cmx_model.chunk_map:
-            offset = self.cmx_model.chunk_map['rott'].get_offset()
+        if b'rott' in self.cmx_model.chunk_map:
+            offset = self.cmx_model.chunk_map[b'rott'].get_offset()
             recs.append((cmx_const.LINE_STYLE_DESCRIPTION_SECTION, offset))
 
         # Arrowheads Description Section
-        if 'rota' in self.cmx_model.chunk_map:
-            offset = self.cmx_model.chunk_map['rota'].get_offset()
+        if b'rota' in self.cmx_model.chunk_map:
+            offset = self.cmx_model.chunk_map[b'rota'].get_offset()
             recs.append((cmx_const.ARROWHEADS_DESCRIPTION_SECTION, offset))
 
         # Screen Description Section
-        if 'rscr' in self.cmx_model.chunk_map:
-            offset = self.cmx_model.chunk_map['rscr'].get_offset()
+        if b'rscr' in self.cmx_model.chunk_map:
+            offset = self.cmx_model.chunk_map[b'rscr'].get_offset()
             recs.append((cmx_const.SCREEN_DESCRIPTION_SECTION, offset))
 
         # Pen Description Section
-        if 'rpen' in self.cmx_model.chunk_map:
-            offset = self.cmx_model.chunk_map['rpen'].get_offset()
+        if b'rpen' in self.cmx_model.chunk_map:
+            offset = self.cmx_model.chunk_map[b'rpen'].get_offset()
             recs.append((cmx_const.PEN_DESCRIPTION_SECTION, offset))
 
         # Dot-Dash Description Section
-        if 'rdot' in self.cmx_model.chunk_map:
-            offset = self.cmx_model.chunk_map['rdot'].get_offset()
+        if b'rdot' in self.cmx_model.chunk_map:
+            offset = self.cmx_model.chunk_map[b'rdot'].get_offset()
             recs.append((cmx_const.DOTDASH_DESCRIPTION_SECTION, offset))
 
         # Color Description Section
-        if 'rclr' in self.cmx_model.chunk_map:
-            offset = self.cmx_model.chunk_map['rclr'].get_offset()
+        if b'rclr' in self.cmx_model.chunk_map:
+            offset = self.cmx_model.chunk_map[b'rclr'].get_offset()
             recs.append((cmx_const.COLOR_DESCRIPTION_SECTION, offset))
 
         # Color Correction Section
-        if 'ccmm' in self.cmx_model.chunk_map:
-            offset = self.cmx_model.chunk_map['ccmm'].get_offset()
+        if b'ccmm' in self.cmx_model.chunk_map:
+            offset = self.cmx_model.chunk_map[b'ccmm'].get_offset()
             recs.append((cmx_const.COLOR_CORRECTION_SECTION, offset))
 
-        indx = self.cmx_model.chunk_map['indx']
+        indx = self.cmx_model.chunk_map[b'indx']
         ixmr = cmx_model.make_cmx_chunk(
             self.cmx_cfg, identifier=cmx_const.IXMR_ID, **kwargs)
         indx.add(ixmr)
         self.cmx_model.do_update()
 
-        cont = self.cmx_model.chunk_map['cont']
+        cont = self.cmx_model.chunk_map[b'cont']
         offset = ixpg.get_offset() + ixpg.get_chunk_size()
         cont.data['IndexSection'] = offset
         cont.data['InfoSection'] = offset + ixmr.get_chunk_size()
 
-        if 'DISP' in self.cmx_model.chunk_map:
-            offset = self.cmx_model.chunk_map['DISP'].get_offset()
+        if b'DISP' in self.cmx_model.chunk_map:
+            offset = self.cmx_model.chunk_map[b'DISP'].get_offset()
             cont.data['Thumbnail'] = offset

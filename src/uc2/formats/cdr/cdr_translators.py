@@ -59,7 +59,7 @@ class CDR_to_SK2_Translator:
 
     def get_fill_prop(self, lid):
         res = []
-        if self.fill_props.has_key(lid):
+        if lid in self.fill_props:
             res = deepcopy(self.fill_props[lid])
         return res
 
@@ -99,7 +99,7 @@ class CDR_to_SK2_Translator:
 
     def get_stroke_prop(self, lid):
         res = []
-        if self.stroke_props.has_key(lid):
+        if lid in self.stroke_props:
             res = deepcopy(self.stroke_props[lid])
         return res
 
@@ -108,7 +108,7 @@ class CDR_to_SK2_Translator:
 
     def get_font_prop(self, lid):
         res = ''
-        if self.font_props.has_key(lid):
+        if lid in self.font_props:
             res = deepcopy(self.stroke_props[lid])
         return res
 

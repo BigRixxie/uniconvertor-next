@@ -20,6 +20,7 @@ import os
 
 from uc2 import cms, uc2const
 from uc2.formats.generic_filters import AbstractLoader, AbstractSaver
+from uc2.utils import pyliteral
 from uc2.formats.skp.skp_const import SKP_ID
 
 LOG = logging.getLogger(__name__)
@@ -31,18 +32,16 @@ class SKP_Loader(AbstractLoader):
     line = None
 
     def do_load(self):
-        self.fileptr.readline()
+        self.readline()
         while True:
-            self.line = self.fileptr.readline()
+            self.line = self.readline()
             if not self.line:
                 break
             self.line = self.line.rstrip('\r\n')
             self.check_loading()
             if self.line:
                 try:
-                    code = compile('self.' + self.line, '<string>', 'exec')
-                    exec code
-
+                    pyliteral.call(self, self.line, self.instructions)
                 except Exception as e:
                     LOG.error('Parsing error in "%s"', self.line)
                     LOG.error('Error traceback: %s', e)
@@ -65,24 +64,23 @@ class SKP_Loader(AbstractLoader):
         self.model.columns = val
 
     def color(self, color):
-        if len(color)>3 and isinstance(color[3], unicode):
-            color[3] = color[3].encode('utf-8')
         self.model.colors.append(color)
 
     def hexcolor(self, hexcolor, name=''):
         rgb = cms.hexcolor_to_rgb(hexcolor)
         name = name or hexcolor
-        name = name.encode('utf-8') if isinstance(name, unicode) else name
         self.model.colors.append([uc2const.COLOR_RGB, rgb, 1.0, name])
 
     def rgbcolor(self, r, g, b, name=''):
         rgb = cms.val_255_to_dec([r, g, b])
         name = name or cms.rgb_to_hexcolor(rgb)
-        name = name.encode('utf-8') if isinstance(name, unicode) else name
         self.model.colors.append([uc2const.COLOR_RGB, rgb, 1.0, name])
 
     def palette_end(self):
         self.stop_flag = True
+
+
+SKP_Loader.instructions = pyliteral.public_methods(SKP_Loader, AbstractLoader)
 
 
 class SKP_Saver(AbstractSaver):

@@ -73,10 +73,9 @@ class CorelPalette_Methods:
         for cs in self.get_colorspaces().childs:
             vals = [[], []]
             if len(cs.childs) == 1 and cs.childs[0].attrs['cs'] == 'LAB':
-                encoding = self.config.encoding
                 vals = self.get_color_vals(cs.childs[0].attrs['tints'])
-                name = cs.attrs['name'].decode(encoding)
-                palette_name = self.get_palette_name().decode(encoding)
+                name = cs.attrs['name']
+                palette_name = self.get_palette_name()
                 vals = [COLOR_LAB, vals, 1.0, name, palette_name]
             else:
                 for item in cs.childs:
@@ -128,10 +127,10 @@ class CorelPalette_Methods:
         self.model.attrs['name'] = name
 
     def get_palette_name(self):
-        if 'name' in self.model.attrs.keys():
+        if 'name' in self.model.attrs:
             return self.model.attrs['name']
-        elif 'resid' in self.model.attrs.keys() \
-                and self.model.attrs['resid'] in self.localizations.keys():
+        elif 'resid' in self.model.attrs \
+                and self.model.attrs['resid'] in self.localizations:
             return self.localizations[self.model.attrs['resid']]
         else:
             return self.model.config.default_name
@@ -165,17 +164,16 @@ class CorelPalette_Methods:
             color = self.cms.get_rgb_color(color)
         page = self.get_page_obj()
         clr = XMLObject('color')
-        clr.attrs['cs'] = CS_MATCH[color[0]]. \
-            decode('utf-8').encode(self.config.encoding)
+        clr.attrs['cs'] = CS_MATCH[color[0]]
         name = self.get_color_name(color)
-        clr.attrs['name'] = name.decode('utf-8').encode(self.config.encoding)
+        clr.attrs['name'] = name
         clr.attrs['tints'] = self.get_tints(color[1])
         page.childs.append(clr)
 
     def add_spot_color(self, color):
         page = self.get_page_obj()
         clr = XMLObject('color')
-        name = color[3].decode('utf-8').encode(self.config.encoding)
+        name = color[3]
         clr.attrs['cs'] = name
         clr.attrs['name'] = name
         clr.attrs['tints'] = '1'
@@ -191,33 +189,33 @@ class CorelPalette_Methods:
 
         if color[1][1]:
             clr = XMLObject('color')
-            clr.attrs['cs'] = 'CMYK'.encode(self.config.encoding)
+            clr.attrs['cs'] = 'CMYK'
             clr.attrs['tints'] = self.get_tints(color[1][1])
             cs.childs.append(clr)
 
         if color[1][0]:
             clr = XMLObject('color')
-            clr.attrs['cs'] = 'RGB'.encode(self.config.encoding)
+            clr.attrs['cs'] = 'RGB'
             clr.attrs['tints'] = self.get_tints(color[1][0])
             cs.childs.append(clr)
 
     def convert_color(self, color):
-        if color.attrs['cs'] in CS_MATCH.keys():
+        if color.attrs['cs'] in CS_MATCH:
             cs = CS_MATCH[color.attrs['cs']]
             vals = self.get_color_vals(color.attrs['tints'])
             name = ''
-            if 'name' in color.attrs.keys():
+            if 'name' in color.attrs:
                 name = color.attrs['name']
-            elif 'resid' in color.attrs.keys():
+            elif 'resid' in color.attrs:
                 name = self.localizations[color.attrs['resid']]
             return [cs, vals, 1.0, name]
-        elif color.attrs['cs'] in self.colorspaces.keys():
+        elif color.attrs['cs'] in self.colorspaces:
             cs = COLOR_SPOT
             vals = deepcopy(self.colorspaces[color.attrs['cs']])
             if vals[0] == COLOR_LAB:
                 return vals
-            name = color.attrs['cs'].decode(self.config.encoding)
-            palette_name = self.get_palette_name().decode(self.config.encoding)
+            name = color.attrs['cs']
+            palette_name = self.get_palette_name()
             return [cs, vals, 1.0, name, palette_name]
         else:
             return None

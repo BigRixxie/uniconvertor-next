@@ -20,10 +20,11 @@ import math
 from base64 import b64decode, b64encode
 from copy import deepcopy
 
-from sk2_cids import *
+from .sk2_cids import *
 from uc2 import _, cms, uc2const, libgeom, sk2const
 from uc2.formats.generic import TextModelObject
 from uc2.libimg.handlers import EditableImageHandler
+from uc2.utils import round_int
 from . import arrows
 
 GENERIC_FIELDS = ['cid', 'childs', 'parent', 'config', 'handler']
@@ -72,7 +73,7 @@ class DocumentObject(TextModelObject):
     def copy(self, src=None, dst=None):
         obj_copy = CID_TO_CLASS[self.cid](self.config)
         props = self.__dict__
-        for item in props.keys():
+        for item in props:
             if item not in GENERIC_FIELDS and not item.startswith('cache'):
                 obj_copy.__dict__[item] = deepcopy(props[item])
         for child in self.childs:
@@ -967,7 +968,7 @@ class Text(PrimitiveObject):
         point = point or [0.0, 0.0]
         self.config = config
         self.parent = parent
-        self.text = b64encode(text)
+        self.set_text(text)
         self.width = width
         self.trafo = trafo[:4] + [trafo[4] + point[0], trafo[5] + point[1]]
         self.initial_trafo = [] + self.trafo
@@ -979,8 +980,8 @@ class Text(PrimitiveObject):
         return b64decode(self.text).decode('utf-8')
 
     def set_text(self, text):
-        text = text.encode('utf-8') if isinstance(text, unicode) else text
-        self.text = b64encode(text)
+        text = text.encode('utf-8') if isinstance(text, str) else text
+        self.text = b64encode(text).decode('ascii')
 
     def is_closed(self):
         return True
@@ -1091,7 +1092,7 @@ class Text(PrimitiveObject):
             index += 1
 
     def apply_trafo(self, trafo):
-        for i in self.trafos.keys():
+        for i in list(self.trafos.keys()):
             self.trafos[i] = libgeom.multiply_trafo(self.trafos[i], trafo)
         for i in range(len(self.cache_cpath)):
             if self.cache_cpath[i] is None:
@@ -1209,8 +1210,8 @@ class Pixmap(PrimitiveObject):
         p2, p3 = path[1][-2:]
         m11 = (libgeom.distance(p0, p1)) / float(self.size[1])
         m22 = (libgeom.distance(p2, p3)) / float(self.size[0])
-        v_dpi = int(round(uc2const.in_to_pt / m11))
-        h_dpi = int(round(uc2const.in_to_pt / m22))
+        v_dpi = round_int(uc2const.in_to_pt / m11)
+        h_dpi = round_int(uc2const.in_to_pt / m22)
         return h_dpi, v_dpi
 
     def update(self):

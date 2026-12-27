@@ -25,7 +25,7 @@ from uc2.formats.wmf import wmf_const, wmf_utils
 class META_Header_Record(BinaryModelObject):
     resolve_name = 'META_Header_Record'
 
-    def __init__(self, chunk=''):
+    def __init__(self, chunk=b''):
         if chunk: self.chunk = chunk
         self.childs = []
         self.cache_fields = []
@@ -101,7 +101,7 @@ def get_wmf_header(filesize, numobjs, maxrecord):
                  wmf_const.DISKMETAFILE,
                  0x0009,
                  wmf_const.METAVERSION300,
-                 filesize / 2,
+                 filesize // 2,
                  numobjs,
                  maxrecord,
                  0x0000)

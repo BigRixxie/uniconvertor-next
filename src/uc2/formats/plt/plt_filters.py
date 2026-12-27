@@ -29,7 +29,7 @@ class PLT_Loader(AbstractLoader):
     def do_load(self):
         self.jobs = []
 
-        res = self.fileptr.read().split('IN;')
+        res = self.fileptr.read().decode('latin-1').split('IN;')
 
         if not len(res) == 2:
             msg = 'Wrong content: "IN;" instruction should be unique'
@@ -69,4 +69,4 @@ class PLT_Saver(AbstractSaver):
     name = 'PLT_Saver'
 
     def do_save(self):
-        self.fileptr.write(self.model.get_content())
+        self.write(self.model.get_content())

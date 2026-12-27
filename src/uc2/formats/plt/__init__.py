@@ -58,4 +58,4 @@ def check_plt(path):
         string = fileptr.read()
 
     fileptr.close()
-    return string.startswith('IN;')
+    return string.startswith(b'IN;')

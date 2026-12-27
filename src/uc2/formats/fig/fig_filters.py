@@ -29,9 +29,11 @@ class FIGLoader(AbstractLoader):
     _comment = None
     stack = None
     version = None
+    eof = False
 
     def do_load(self):
         self.stack = []
+        self.eof = False
         line = self.readln()
         magic = re.match(RX_MAGIC, line)
         if magic and self.model:
@@ -42,6 +44,11 @@ class FIGLoader(AbstractLoader):
 
     def readln(self, strip=True):
         line = self.fileptr.readline()
+        if not line:
+            # parsers wait for more data in loops, so only one empty read is ok
+            if self.eof:
+                raise EOFError('Unexpected end of FIG file')
+            self.eof = True
         if strip:
             line = line.strip()
         return figlib.un_escape(line)
@@ -76,7 +83,7 @@ class FIGSaver(AbstractSaver):
 
     def do_save(self):
         doc_dir = os.path.dirname(self.presenter.doc_file)
-        for filename, res in self.presenter.resources.items():
+        for filename, res in list(self.presenter.resources.items()):
             self.save_resource(res, os.path.join(doc_dir, filename))
         self.model.save(self)
 

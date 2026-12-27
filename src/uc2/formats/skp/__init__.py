@@ -27,7 +27,7 @@ def skp_loader(appdata, filename=None, fileptr=None, translate=True,
     cnf = merge_cnf(cnf, kw)
     doc = SKP_Presenter(appdata, cnf)
     doc.load(filename, fileptr)
-    if translate:
+    if translate and not convert:
         sk2_doc = SK2_Presenter(appdata, cnf)
         doc.translate_to_sk2(sk2_doc)
         doc.close()
@@ -51,4 +51,4 @@ def check_skp(path):
     fileptr = get_fileptr(path)
     string = fileptr.read(len(SKP_ID))
     fileptr.close()
-    return string == SKP_ID
+    return string == SKP_ID.encode()

@@ -38,4 +38,4 @@ def check_riff(path):
     fileptr = get_fileptr(path)
     fourcc = fileptr.read(4)
     fileptr.close()
-    return fourcc == 'RIFF'
+    return fourcc == b'RIFF'

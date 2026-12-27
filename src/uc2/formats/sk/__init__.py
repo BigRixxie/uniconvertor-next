@@ -57,4 +57,4 @@ def check_sk(path):
     fileptr = get_fileptr(path)
     string = fileptr.read(len(sk_const.SKDOC_ID))
     fileptr.close()
-    return string == sk_const.SKDOC_ID
+    return string == sk_const.SKDOC_ID.encode()

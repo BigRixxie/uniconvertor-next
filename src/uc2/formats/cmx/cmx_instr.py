@@ -125,7 +125,7 @@ class CmxInstruction(CmxObject):
 
     def update(self):
         if self.is_padding():
-            self.chunk += '\x00'
+            self.chunk += b'\x00'
         size = len(self.chunk)
         sz = utils.py_int2word(size, self.config.rifx)
         self.chunk = sz + self._get_code_str() + self.chunk[4:]
@@ -152,7 +152,7 @@ class Inst16BeginPage(CmxInstruction):
         rifx = self.config.rifx
         int2word = utils.py_int2word
         int2dword = utils.py_int2dword
-        self.chunk = '\x00\x00' + int2word(self.data['code'], rifx)
+        self.chunk = b'\x00\x00' + int2word(self.data['code'], rifx)
         self.chunk += int2word(self.data['page_number'], rifx)
         self.chunk += int2dword(self.data['flags'], rifx)
         sig = '>iiii' if rifx else '<iiii'
@@ -190,7 +190,7 @@ class Inst16BeginLayer(CmxInstruction):
         rifx = self.config.rifx
         int2word = utils.py_int2word
         int2dword = utils.py_int2dword
-        self.chunk = '\x00\x00' + int2word(self.data['code'], rifx)
+        self.chunk = b'\x00\x00' + int2word(self.data['code'], rifx)
         self.chunk += int2word(self.data['page_number'], rifx)
         self.chunk += int2word(self.data['layer_number'], rifx)
         self.chunk += int2dword(self.data['flags'], rifx)
@@ -223,7 +223,7 @@ class Inst16BeginGroup(CmxInstruction):
     def update(self):
         rifx = self.config.rifx
         int2word = utils.py_int2word
-        self.chunk = '\x00\x00' + int2word(self.data['code'], rifx)
+        self.chunk = b'\x00\x00' + int2word(self.data['code'], rifx)
         sig = '>iiii' if rifx else '<iiii'
         self.chunk += struct.pack(sig, *self.data['bbox']) + self.data['tail']
         CmxInstruction.update(self)
@@ -246,7 +246,7 @@ class Inst16JumpAbsolute(CmxInstruction):
         pos = self.get_offset()
         jump = self.data['jump'] = len(self.chunk) + pos
         data = self.chunk[8:]
-        self.chunk = '\x08\x00\x6f\x00'
+        self.chunk = b'\x08\x00\x6f\x00'
         self.chunk += utils.py_int2dword(jump, rifx) + data
 
     def update_for_sword(self):
@@ -261,7 +261,7 @@ class Inst16JumpAbsolute(CmxInstruction):
 class Inst16PolyCurve(CmxInstruction):
     def update_from_chunk(self):
         rifx = self.config.rifx
-        self.data['tail'] = ''
+        self.data['tail'] = b''
         flags = self.data['style_flags'] = utils.byte2py_int(self.chunk[4])
         pos = 5
         if flags & cmx_const.INSTR_FILL_FLAG:
@@ -325,7 +325,7 @@ class Inst16PolyCurve(CmxInstruction):
     def update(self):
         rifx = self.config.rifx
         int2word = utils.py_int2word
-        self.chunk = '\x00\x00' + int2word(self.data['code'], rifx)
+        self.chunk = b'\x00\x00' + int2word(self.data['code'], rifx)
         self.chunk += utils.py_int2byte(self.data['style_flags'])
         skip = False
         flags = self.data['style_flags']

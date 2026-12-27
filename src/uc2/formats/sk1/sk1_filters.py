@@ -19,6 +19,7 @@ import logging
 
 from uc2 import uc2const
 from uc2.formats.generic_filters import AbstractLoader, AbstractSaver
+from uc2.utils import pyliteral
 from uc2.formats.sk1 import sk1_const
 from uc2.formats.sk1.model import SK1Document, SK1Layout, SK1Grid, SK1Pages, \
     SK1Page, SK1Layer, SK1MasterLayer, SK1GuideLayer, SK1Guide, SK1Group, \
@@ -56,10 +57,10 @@ class SK1Loader(AbstractLoader):
         self.parent_stack = []
         self.obj_style = []
         self.style_dict = {}
-        self.fileptr.readline()
+        self.readline()
         self.style_obj = Style()
         while True:
-            self.line = self.fileptr.readline()
+            self.line = self.readline()
             if not self.line:
                 break
             self.line = self.line.rstrip('\r\n')
@@ -68,11 +69,10 @@ class SK1Loader(AbstractLoader):
 
             if self.line:
                 try:
-                    code = compile('self.' + self.line, '<string>', 'exec')
-                    exec code
+                    pyliteral.call(self, self.line, self.instructions)
                 except Exception as e:
-                    LOG.warn('Parsing error in "%s"', self.line)
-                    LOG.warn('Error traceback: %s', e)
+                    LOG.warning('Parsing error in "%s"', self.line)
+                    LOG.warning('Error traceback: %s', e)
 
     def set_style(self, obj):
         obj.properties = self.style_obj
@@ -362,7 +362,7 @@ class SK1Loader(AbstractLoader):
             lines = text
             text = ''
             for item in range(lines):
-                text += self.fileptr.readline()
+                text += self.readline()
             text = text[:-1]
         else:
             text = self._decode_text(text)
@@ -372,14 +372,7 @@ class SK1Loader(AbstractLoader):
         self.add_object(obj)
 
     def _decode_text(self, text):
-        output = ''
-        for word in text.split('\u')[1:]:
-            num = int(word, 16)
-            if num > 256:
-                output += ('\u' + word).decode('raw_unicode_escape')
-            else:
-                output += chr(int(num)).decode('latin1')
-        return output
+        return ''.join(chr(int(word, 16)) for word in text.split('\\u')[1:])
 
     def bm(self, obj_id):
         bmd_obj = SK1BitmapData(obj_id)
@@ -403,8 +396,11 @@ class SK1Loader(AbstractLoader):
         self.string = ''
 
 
+SK1Loader.instructions = pyliteral.public_methods(SK1Loader, AbstractLoader)
+
+
 class SK1Saver(AbstractSaver):
     name = 'SK1_Saver'
 
     def do_save(self):
-        self.model.write_content(self.fileptr)
+        self.model.write_content(self)

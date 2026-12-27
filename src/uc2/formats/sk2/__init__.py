@@ -39,7 +39,7 @@ def sk2_saver(sk2_doc, filename=None, fileptr=None, translate=True, cnf=None,
 def check_sk2(path):
     ret = False
     fileptr = get_fileptr(path)
-    ln = fileptr.readline()
+    ln = fileptr.readline().decode('latin-1')
     if ln[:len(SK2DOC_ID)] == SK2DOC_ID:
         if int(ln[len(SK2DOC_ID):]) <= int(SK2VER):
             ret = True
@@ -47,7 +47,7 @@ def check_sk2(path):
             fileptr.close()
             raise RuntimeError(_('Newer version of SK2 format is found!'))
     else:
-        ln2 = fileptr.readline()
+        ln2 = fileptr.readline().decode('latin-1')
         if ln2[:len(SK2XML_ID)] == SK2XML_ID:
             if int(ln2[len(SK2XML_ID):]) <= int(SK2VER):
                 ret = True

@@ -17,7 +17,7 @@
 
 import logging
 from copy import deepcopy
-from cStringIO import StringIO
+from io import BytesIO
 
 from uc2 import uc2const, libgeom, libpango, libimg, sk2const, utils
 from uc2.formats.sk2 import sk2_model
@@ -110,7 +110,7 @@ class WMF_to_SK2_Translator(object):
             for word in get_data('<10h', self.wmf_mt.chunk[:20]):
                 val = val ^ word
             if val != checksum:
-                LOG.warn('Incorrect WMF header checksum!')
+                LOG.warning('Incorrect WMF header checksum!')
 
             header = self.wmf_mt.childs[0]
 
@@ -381,19 +381,19 @@ class WMF_to_SK2_Translator(object):
 
             stroke_linecap = sk2const.CAP_ROUND
             cap = style & 0x0F00
-            for item in SK2_CAPS.keys():
+            for item in SK2_CAPS:
                 if cap == item:
                     stroke_linecap = SK2_CAPS[item]
 
             stroke_linejoin = sk2const.JOIN_MITER
             join = style & 0xF000
-            for item in SK2_JOIN.keys():
+            for item in SK2_JOIN:
                 if join == item:
                     stroke_linejoin = SK2_JOIN[item]
 
             dashes = []
             dash = style & 0x000F
-            for item in wmf_const.META_DASHES.keys():
+            for item in wmf_const.META_DASHES:
                 if dash == item:
                     dashes = [] + wmf_const.META_DASHES[item]
 
@@ -444,7 +444,7 @@ class WMF_to_SK2_Translator(object):
         else:
             charset = wmf_const.META_CHARSETS[wmf_const.ANSI_CHARSET]
 
-        fontface = wmf_utils.parse_nt_string(chunk[18:]).encode('utf-8')
+        fontface = wmf_utils.parse_nt_string(chunk[18:])
         font_family = 'Sans'
         if fontface in libpango.get_fonts()[0]:
             font_family = fontface
@@ -630,7 +630,6 @@ class WMF_to_SK2_Translator(object):
         encoding = self.get_encoding()
         txt = chunk[8:8 + length].decode(encoding)
         txt_length = len(txt)
-        txt = txt.encode('utf-8')
         y, x, = get_data('<hhhh', chunk[8 + length:16 + length])
         p = apply_trafo_to_point([x, y], self.get_trafo())
 
@@ -670,7 +669,6 @@ class WMF_to_SK2_Translator(object):
         pos = 16 if not len(chunk) - 8 == length else 8
         txt = chunk[pos:pos + length - dl].decode(encoding)
         txt_length = len(txt)
-        txt = txt.encode('utf-8')
 
         cfg = self.layer.config
         sk2_style, tags = self.get_text_style()
@@ -721,7 +719,7 @@ class WMF_to_SK2_Translator(object):
         trafo = [w / src_w, 0.0, 0.0, h / src_h, p0[0], p0[1] - h]
 
         pixmap = sk2_model.Pixmap(self.layer.config)
-        pixmap.handler.load_from_fileptr(self.sk2_doc.cms, StringIO(imagestr))
+        pixmap.handler.load_from_fileptr(self.sk2_doc.cms, BytesIO(imagestr))
         pixmap.trafo = trafo
         self.layer.childs.append(pixmap)
 
@@ -759,7 +757,7 @@ class SK2_to_WMF_Translator(object):
         self.inch = INCH
         x = max(width, height)
         if x * (INCH / 72.0) > 0xFFFF / 2:
-            self.inch = 0xFFFF / (2 * x)
+            self.inch = int(0xFFFF / (2 * x))
         self.scale = coef = self.inch / 72.0
         self.trafo = [coef, 0, 0, -coef, -coef * left, coef * top]
         self.bbox = self.point4wmf([left, bottom]) + self.point4wmf(

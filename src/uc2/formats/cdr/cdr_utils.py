@@ -44,10 +44,10 @@ def parse_cmyk(data):
     """
     Parses CMYK color bytes and	returns fill style list.
     """
-    c = ord(data[0]) / 100.0
-    m = ord(data[1]) / 100.0
-    y = ord(data[2]) / 100.0
-    k = ord(data[3]) / 100.0
+    c = data[0] / 100.0
+    m = data[1] / 100.0
+    y = data[2] / 100.0
+    k = data[3] / 100.0
     return [uc2const.COLOR_CMYK, [c, m, y, k], 1.0, '']
 
 
@@ -55,10 +55,10 @@ def parse_cmyk255(data):
     """
     Parses CMYK255 color bytes and returns fill style list.
     """
-    c = ord(data[0]) / 255.0
-    m = ord(data[1]) / 255.0
-    y = ord(data[2]) / 255.0
-    k = ord(data[3]) / 255.0
+    c = data[0] / 255.0
+    m = data[1] / 255.0
+    y = data[2] / 255.0
+    k = data[3] / 255.0
     return [uc2const.COLOR_CMYK, [c, m, y, k], 1.0, '']
 
 
@@ -66,9 +66,9 @@ def parse_cmy(data):
     """
     Parses CMY color bytes and returns fill style list.
     """
-    c = ord(data[0]) / 255.0
-    m = ord(data[1]) / 255.0
-    y = ord(data[2]) / 255.0
+    c = data[0] / 255.0
+    m = data[1] / 255.0
+    y = data[2] / 255.0
     k = 0.0
     return [uc2const.COLOR_CMYK, [c, m, y, k], 1.0, '']
 
@@ -77,9 +77,9 @@ def parse_bgr(data):
     """
     Parses BGR color bytes and returns fill style list.
     """
-    b = ord(data[0]) / 255.0
-    g = ord(data[1]) / 255.0
-    r = ord(data[2]) / 255.0
+    b = data[0] / 255.0
+    g = data[1] / 255.0
+    r = data[2] / 255.0
     return [uc2const.COLOR_RGB, [r, g, b], 1.0, '']
 
 
@@ -87,9 +87,9 @@ def parse_lab(data):
     """
     Parses Lab color bytes and returns fill style list.
     """
-    l = ord(data[0]) / 255.0
-    a = ord(data[1]) / 255.0
-    b = ord(data[2]) / 255.0
+    l = data[0] / 255.0
+    a = data[1] / 255.0
+    b = data[2] / 255.0
     return [uc2const.COLOR_LAB, [l, a, b], 1.0, '']
 
 
@@ -97,9 +97,9 @@ def parse_lab2(data):
     """
     Parses Lab color bytes and returns fill style list.
     """
-    l = ord(data[0]) / 255.0
-    a = ord(data[1]) / 255.0
-    b = ord(data[2]) / 255.0
+    l = data[0] / 255.0
+    a = data[1] / 255.0
+    b = data[2] / 255.0
     return [uc2const.COLOR_LAB, [l, a, b], 1.0, '']
 
 
@@ -107,7 +107,7 @@ def parse_grayscale(data):
     """
     Parses Grayscale color byte and returns fill style list.
     """
-    l = ord(data[0]) / 255.0
+    l = data[0] / 255.0
     return [uc2const.COLOR_GRAY, [l, ], 1.0, '']
 
 
@@ -116,8 +116,8 @@ def parse_hsb(data):
     Parses HSB/HSV color bytes and returns fill style list.
     """
     h = word2py_int(data[0:2]) / 360.0
-    s = ord(data[2]) / 255.0
-    v = ord(data[3]) / 255.0
+    s = data[2] / 255.0
+    v = data[3] / 255.0
     r, g, b = hsv_to_rgb(h, s, v)
     return [uc2const.COLOR_RGB, [r, g, b], 1.0, '']
 
@@ -127,8 +127,8 @@ def parse_hls(data):
     Parses HLS color bytes and returns fill style list.
     """
     h = word2py_int(data[0:2]) / 360.0
-    l = ord(data[2]) / 255.0
-    s = ord(data[3]) / 255.0
+    l = data[2] / 255.0
+    s = data[3] / 255.0
     r, g, b = hls_to_rgb(h, l, s)
     return [uc2const.COLOR_RGB, [r, g, b], 1.0, '']
 
@@ -137,14 +137,14 @@ def parse_yiq(data):
     """
     Parses YIQ color bytes and returns fill style list.
     """
-    y = ord(data[0]) / 255.0
-    i = 2.0 * ord(data[1]) / 255.0 - 1.0
-    q = 2.0 * ord(data[2]) / 255.0 - 1.0
+    y = data[0] / 255.0
+    i = 2.0 * data[1] / 255.0 - 1.0
+    q = 2.0 * data[2] / 255.0 - 1.0
     r, g, b = yiq_to_rgb(y, i, q)
     return [uc2const.COLOR_RGB, [r, g, b], 1.0, '']
 
 
-def parse_reg_color(data=''):
+def parse_reg_color(data=b''):
     """
     Returns Registration color fill style list.
     """
@@ -166,7 +166,7 @@ def parse_cdr_color(colorspace, color_bytes):
     elif colorspace == CDR_COLOR_BGR:
         return parse_bgr(color_bytes[0:3])
     elif colorspace == CDR_COLOR_GRAY:
-        return parse_grayscale(color_bytes[0])
+        return parse_grayscale(color_bytes)
     elif colorspace == CDR_COLOR_LAB:
         return parse_lab(color_bytes[0:3])
     elif colorspace == CDR_COLOR_LAB2:
@@ -222,25 +222,25 @@ def get_cdr_color(color):
     Converts color list to CDR colorspace and color valbytes
     """
     cs = CDR_CS_MATSH[uc2const.COLOR_RGB]
-    valbytes = '\x05\x05\x00\x00\x00\x00'
+    valbytes = b'\x05\x05\x00\x00\x00\x00'
     if not color[0] == uc2const.COLOR_SPOT:
         cs = CDR_CS_MATSH[color[0]]
         if color[0] == uc2const.COLOR_RGB:
             r, g, b = cms.val_255(color[1])
-            valbytes += struct.pack('<3B', b, g, r) + '\x00'
+            valbytes += struct.pack('<3B', b, g, r) + b'\x00'
         elif color[0] == uc2const.COLOR_CMYK:
             valbytes += struct.pack('<4B', *cms.val_100(color[1]))
         elif color[0] == uc2const.COLOR_GRAY:
             valbytes += struct.pack('<B', *cms.val_255(color[1]))
-            valbytes += '\xeb\x54\x01'
+            valbytes += b'\xeb\x54\x01'
         if color[0] == uc2const.COLOR_LAB:
-            valbytes = '\x0d\x00\x00\x00\x00\x00'
-            valbytes += struct.pack('<3B', *cms.val_255(color[1])) + '\xcc'
+            valbytes = b'\x0d\x00\x00\x00\x00\x00'
+            valbytes += struct.pack('<3B', *cms.val_255(color[1])) + b'\xcc'
     else:
         if color[1][1]:
             cs = CDR_CS_MATSH[uc2const.COLOR_CMYK]
-            valbytes += struct.pack('<4B', *cms.val_100(color[1]))
+            valbytes += struct.pack('<4B', *cms.val_100(color[1][1]))
         else:
             r, g, b = cms.val_255(color[1][0])
-            valbytes += struct.pack('<3B', b, g, r) + '\x00'
+            valbytes += struct.pack('<3B', b, g, r) + b'\x00'
     return cs, valbytes

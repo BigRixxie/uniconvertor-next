@@ -18,7 +18,7 @@
 import logging
 import struct
 import zlib
-from cStringIO import StringIO
+from io import BytesIO
 
 from uc2 import utils
 from uc2.formats.cmx import cmx_const, cmx_instr
@@ -78,14 +78,14 @@ class CmxRiffElement(cmx_instr.CmxObject):
         sz = utils.py_int2dword(size, self.config.rifx)
         self.chunk = self.data['identifier'] + sz + self.chunk[8:]
         if self.is_leaf() and self.is_padding():
-            self.chunk += '\x00'
+            self.chunk += b'\x00'
 
     def _get_icon(self):
         icon_map = {
-            'ccmm': 'gtk-select-color',
-            'DISP': 'gtk-missing-image',
-            'page': 'gtk-page-setup',
-            'pack': 'gtk-paste',
+            b'ccmm': 'gtk-select-color',
+            b'DISP': 'gtk-missing-image',
+            b'page': 'gtk-page-setup',
+            b'pack': 'gtk-paste',
         }
         if self.is_leaf():
             return icon_map.get(self.data['identifier'], 'gtk-dnd')
@@ -94,7 +94,7 @@ class CmxRiffElement(cmx_instr.CmxObject):
     def resolve(self, name=''):
         sz = '%d' % self.get_chunk_size()
         offset = hex(self.get_offset())
-        name = '<%s>' % self.get_name()
+        name = '<%s>' % self.get_name().decode('latin-1')
         return self._get_icon(), name, offset, sz
 
     def update_for_sword(self):
@@ -118,7 +118,7 @@ class CmxList(CmxRiffElement):
             self.chunk_map[child.get_name()] = child
 
     def update(self):
-        self.chunk = cmx_const.LIST_ID + 4 * '\x00'
+        self.chunk = cmx_const.LIST_ID + 4 * b'\x00'
         self.chunk += self.data['name']
         CmxRiffElement.update(self)
         self.update_map()
@@ -130,17 +130,17 @@ class CmxInfoElement(CmxRiffElement):
 
     def set_defaults(self):
         self.data['identifier'] = cmx_const.IKEY_ID
-        self.data['text'] = ''
+        self.data['text'] = b''
 
     def update_from_chunk(self):
-        self.data['text'] = self.chunk[8:].rstrip('\x00')
+        self.data['text'] = self.chunk[8:].rstrip(b'\x00')
 
     def update(self):
-        self.chunk = self.data['identifier'] + 4 * '\x00'
+        self.chunk = self.data['identifier'] + 4 * b'\x00'
         self.chunk += self.data['text']
         text_sz = len(self.data['text'])
         padding = (text_sz // 32 + 1) * 32 - text_sz
-        self.chunk += padding * '\x00'
+        self.chunk += padding * b'\x00'
         CmxRiffElement.update(self)
 
     def update_for_sword(self):
@@ -167,7 +167,7 @@ class CmxCont(CmxRiffElement):
 
         self.data['IndexSection'] = 0
         self.data['InfoSection'] = 0
-        self.data['Thumbnail'] = utils.dword2py_int(4 * '\xff',
+        self.data['Thumbnail'] = utils.dword2py_int(4 * b'\xff',
                                                     self.config.rifx)
 
         self.data['bbox'] = (0, 0, 0, 0)
@@ -175,8 +175,8 @@ class CmxCont(CmxRiffElement):
 
     def update_from_chunk(self):
         rifx = self.config.rifx
-        self.data['file_id'] = self.chunk[8:40].rstrip('\x00')
-        self.data['os_type'] = self.chunk[40:56].rstrip('\x00')
+        self.data['file_id'] = self.chunk[8:40].rstrip(b'\x00')
+        self.data['os_type'] = self.chunk[40:56].rstrip(b'\x00')
         self.data['byte_order'] = self.chunk[56:60]
         if self.data['byte_order'] == cmx_const.CONT_BYTE_ORDER_BE:
             self.config.rifx = True
@@ -184,7 +184,7 @@ class CmxCont(CmxRiffElement):
         if self.data['coord_size'] == cmx_const.CONT_COORDSIZE_16BIT:
             self.config.v16bit = True
         self.data['major'] = self.chunk[62:66]
-        self.config.v1 = self.data['major'].startswith('\x31')
+        self.config.v1 = self.data['major'].startswith(b'\x31')
         self.data['minor'] = self.chunk[66:70]
         self.data['unit'] = self.chunk[70:72]
         self.data['factor'] = self.chunk[72:80]
@@ -199,18 +199,18 @@ class CmxCont(CmxRiffElement):
 
     def update(self):
         rifx = self.config.rifx
-        self.chunk = self.data['identifier'] + 4 * '\x00'
+        self.chunk = self.data['identifier'] + 4 * b'\x00'
         padding_sz = 32 - len(self.data['file_id'])
-        self.chunk += self.data['file_id'] + padding_sz * '\x00'
+        self.chunk += self.data['file_id'] + padding_sz * b'\x00'
         padding_sz = 16 - len(self.data['os_type'])
-        self.chunk += self.data['os_type'] + padding_sz * '\x00'
+        self.chunk += self.data['os_type'] + padding_sz * b'\x00'
         self.chunk += self.data['byte_order']
         self.chunk += self.data['coord_size']
         self.chunk += self.data['major']
         self.chunk += self.data['minor']
         self.chunk += self.data['unit']
         self.chunk += self.data['factor']
-        self.chunk += 12 * '\x00'
+        self.chunk += 12 * b'\x00'
         self.chunk += utils.py_int2dword(self.data['IndexSection'], rifx)
         self.chunk += utils.py_int2dword(self.data['InfoSection'], rifx)
         self.chunk += utils.py_int2dword(self.data['Thumbnail'], rifx)
@@ -218,23 +218,23 @@ class CmxCont(CmxRiffElement):
         sig = '>iiii' if rifx else '<iiii'
         self.chunk += struct.pack(sig, *self.data['bbox'])
         self.chunk += utils.py_int2dword(self.data['tally'], rifx)
-        self.chunk += 64 * '\x00'
+        self.chunk += 64 * b'\x00'
         CmxRiffElement.update(self)
 
     def update_for_sword(self):
         CmxRiffElement.update_for_sword(self)
         os_type = self.data['os_type']
         byte_order = 'Little Endian' \
-            if self.data['byte_order'].startswith('\x32') else 'Big Endian'
+            if self.data['byte_order'].startswith(b'\x32') else 'Big Endian'
         coord_sz = '16bit' \
-            if self.data['coord_size'].startswith('\x32') else '32bit'
+            if self.data['coord_size'].startswith(b'\x32') else '32bit'
         self.cache_fields += [
             (8, 32, 'file id'),
-            (40, 16, 'OS type (%s)' % os_type),
+            (40, 16, 'OS type (%s)' % os_type.decode('latin-1')),
             (56, 4, 'ByteOrder (%s)' % byte_order),
             (60, 2, 'CoordSize (%s)' % coord_sz),
-            (62, 4, 'Major (%s)' % self.data['major'].rstrip('\x00')),
-            (66, 4, 'Minor (%s)' % self.data['minor'].rstrip('\x00')),
+            (62, 4, 'Major (%s)' % self.data['major'].rstrip(b'\x00').decode('latin-1')),
+            (66, 4, 'Minor (%s)' % self.data['minor'].rstrip(b'\x00').decode('latin-1')),
             (70, 2, 'Unit (%s)' % cmx_const.CONT_UNITS.get(
                 self.data['unit'], '??')),
             (72, 8, 'Factor'),
@@ -266,7 +266,7 @@ class CmxCcmm(CmxRiffElement):
         self.data['dump'] = self.chunk[8:]
 
     def update(self):
-        self.chunk = self.data['identifier'] + 4 * '\x00'
+        self.chunk = self.data['identifier'] + 4 * b'\x00'
         self.chunk += self.data['dump']
         CmxRiffElement.update(self)
 
@@ -299,7 +299,7 @@ class CmxDisp(CmxRiffElement):
 
     @staticmethod
     def make_chunk_from_bitmap(bitmap_str):
-        chunk = cmx_const.DISP_ID + 4 * '\x00' + '\x08' + 3 * '\x00'
+        chunk = cmx_const.DISP_ID + 4 * b'\x00' + b'\x08' + 3 * b'\x00'
         chunk += utils.bmp_to_dib(bitmap_str)
         return chunk
 
@@ -370,7 +370,7 @@ class CmxPage(CmxRiffElement):
         self.data['identifier'] = cmx_const.PAGE_ID
 
     def update(self):
-        self.chunk = self.data['identifier'] + 4 * '\x00'
+        self.chunk = self.data['identifier'] + 4 * b'\x00'
         CmxRiffElement.update(self)
 
 
@@ -422,7 +422,7 @@ class CdrxPack(CmxRiffElement):
         return sum([item.get_chunk_size() for item in self.childs])
 
     def update_cpng(self):
-        stream = StringIO()
+        stream = BytesIO()
         for child in self.childs:
             child.save(stream)
         self.data['cpng'] = zlib.compress(stream.getvalue())
@@ -437,7 +437,7 @@ class CdrxPack(CmxRiffElement):
         self.chunk = self.data['identifier'] + compr_sz + sz + \
                      cmx_const.CPNG_ID + self.data['cpng_flags']
         self.chunk += self.data['cpng']
-        self.chunk += '\x00' if self.is_padding() else ''
+        self.chunk += b'\x00' if self.is_padding() else b''
 
     def save(self, saver):
         saver.write(self.chunk)
@@ -469,7 +469,7 @@ class CmxRlst(CmxRiffElement):
     def update(self):
         rifx = self.config.rifx
         int2word = utils.py_int2word
-        self.chunk = self.data['identifier'] + 4 * '\x00'
+        self.chunk = self.data['identifier'] + 4 * b'\x00'
         self.chunk += int2word(len(self.data['rlists']), rifx)
         sig = '>hhh' if rifx else '<hhh'
         for item in self.data['rlists']:
@@ -514,7 +514,7 @@ class CmxRota(CmxRiffElement):
     def update(self):
         rifx = self.config.rifx
         int2word = utils.py_int2word
-        self.chunk = self.data['identifier'] + 4 * '\x00'
+        self.chunk = self.data['identifier'] + 4 * b'\x00'
         self.chunk += int2word(len(self.data['arrows']), rifx)
         sig = '>hh' if rifx else '<hh'
         for item in self.data['arrows']:
@@ -552,14 +552,14 @@ class CmxIxlr(CmxRiffElement):
 
     def update(self):
         rifx = self.config.rifx
-        self.chunk = self.data['identifier'] + 4 * '\x00'
+        self.chunk = self.data['identifier'] + 4 * b'\x00'
         sz = len(self.data['layers'])
         self.chunk += utils.py_int2word(sz, rifx)
         self.chunk += utils.py_int2word(self.data['page'], rifx)
         for offset, name in self.data['layers']:
             self.chunk += utils.py_int2dword(offset, rifx)
             self.chunk += utils.py_int2word(len(name), rifx)
-            self.chunk += name + 4 * '\xff'
+            self.chunk += name + 4 * b'\xff'
         CmxRiffElement.update(self)
 
     def update_for_sword(self):
@@ -605,7 +605,7 @@ class CmxIxtl(CmxRiffElement):
 
     def update(self):
         rifx = self.config.rifx
-        self.chunk = self.data['identifier'] + 4 * '\x00'
+        self.chunk = self.data['identifier'] + 4 * b'\x00'
         rec_sz = self.data['rec_sz']
         rec_sig = {2: 'H', 4: 'I', 8: 'Q'}.get(rec_sz)
         sig = '>' + rec_sig if rifx else '<' + rec_sig
@@ -650,7 +650,7 @@ class CmxIxpg(CmxRiffElement):
         else:
             pos = 12
             rec_sz = utils.word2py_int(self.chunk[10:12], rifx)
-            rec_sig = 4 * {2: 'H', 4: 'I', 8: 'Q'}.get(rec_sz / 4)
+            rec_sig = 4 * {2: 'H', 4: 'I', 8: 'Q'}.get(rec_sz // 4)
             self.data['rec_sz'] = rec_sz
         sig = '>' + rec_sig if rifx else '<' + rec_sig
         for _i in range(utils.word2py_int(self.chunk[8:10], rifx)):
@@ -659,9 +659,9 @@ class CmxIxpg(CmxRiffElement):
 
     def update(self):
         rifx = self.config.rifx
-        self.chunk = self.data['identifier'] + 4 * '\x00'
+        self.chunk = self.data['identifier'] + 4 * b'\x00'
         rec_sz = self.data['rec_sz']
-        rec_sig = 4 * {2: 'H', 4: 'I', 8: 'Q'}.get(rec_sz / 4)
+        rec_sig = 4 * {2: 'H', 4: 'I', 8: 'Q'}.get(rec_sz // 4)
         sig = '>' + rec_sig if rifx else '<' + rec_sig
         self.chunk += utils.py_int2word(len(self.data['records']), rifx)
         if not self.config.v1:
@@ -680,7 +680,7 @@ class CmxIxpg(CmxRiffElement):
             self.cache_fields += [(8, 2, 'Record count'), ]
             self.cache_fields += [(10, 2, 'Record size\n'), ]
             pos = 12
-            rec_sz = utils.word2py_int(self.chunk[10:12], rifx) / 4
+            rec_sz = utils.word2py_int(self.chunk[10:12], rifx) // 4
         for _i in range(utils.word2py_int(self.chunk[8:10], rifx)):
             self.cache_fields += [(pos, rec_sz, 'Page offset'), ]
             pos += rec_sz
@@ -710,9 +710,9 @@ class CmxIxmr(CmxRiffElement):
 
     def update(self):
         rifx = self.config.rifx
-        self.chunk = self.data['identifier'] + 4 * '\x00'
+        self.chunk = self.data['identifier'] + 4 * b'\x00'
         sz = len(self.data['records'])
-        self.chunk += '\x01\x00\x18\x00'
+        self.chunk += b'\x01\x00\x18\x00'
         self.chunk += utils.py_int2word(sz, rifx)
         for rec_id, offset in self.data['records']:
             self.chunk += utils.py_int2word(rec_id, rifx)
@@ -763,14 +763,13 @@ class CmxRclrV1(CmxRiffElement):
             else:
                 LOG.error('Invalide or unknown color model %s', model)
                 break
-            vals = tuple(utils.byte2py_int(val)
-                         for val in self.chunk[pos + 2: pos + 2 + clr_sz])
+            vals = tuple(val for val in self.chunk[pos + 2: pos + 2 + clr_sz])
             colors.append((model, palette, vals))
             pos += clr_sz + 2
 
     def update(self):
         rifx = self.config.rifx
-        self.chunk = self.data['identifier'] + 4 * '\x00'
+        self.chunk = self.data['identifier'] + 4 * b'\x00'
         sz = len(self.data['colors'])
         self.chunk += utils.py_int2word(sz, rifx)
         for model, palette, vals in self.data['colors']:
@@ -803,7 +802,7 @@ class CmxRclrV1(CmxRiffElement):
 class CmxRscrV1(CmxRiffElement):
     def set_defaults(self):
         self.data['identifier'] = cmx_const.RSCR_ID
-        self.data['rec_num'] = '\x01\00'
+        self.data['rec_num'] = b'\x01\00'
         self.data['records'] = cmx_const.RSCR_RECORD
 
     def update_from_chunk(self):
@@ -811,7 +810,7 @@ class CmxRscrV1(CmxRiffElement):
         self.data['records'] = self.chunk[10:]
 
     def update(self):
-        self.chunk = self.data['identifier'] + 4 * '\x00'
+        self.chunk = self.data['identifier'] + 4 * b'\x00'
         self.chunk += self.data['rec_num'] + self.data['records']
         CmxRiffElement.update(self)
 
@@ -857,11 +856,11 @@ class CmxRdotV1(CmxRiffElement):
     def update(self):
         rifx = self.config.rifx
         int2word = utils.py_int2word
-        self.chunk = self.data['identifier'] + 4 * '\x00'
+        self.chunk = self.data['identifier'] + 4 * b'\x00'
         self.chunk += int2word(len(self.data['dashes']), rifx)
         for item in self.data['dashes']:
             self.chunk += int2word(len(item), rifx)
-            self.chunk += ''.join([int2word(val, rifx) for val in item])
+            self.chunk += b''.join([int2word(val, rifx) for val in item])
         CmxRiffElement.update(self)
 
     def update_for_sword(self):
@@ -916,7 +915,7 @@ class CmxRpenV1(CmxRiffElement):
     def update(self):
         rifx = self.config.rifx
         int2word = utils.py_int2word
-        self.chunk = self.data['identifier'] + 4 * '\x00'
+        self.chunk = self.data['identifier'] + 4 * b'\x00'
         self.chunk += int2word(len(self.data['pens']), rifx)
         for item in self.data['pens']:
             sig = '>Hhih' if rifx else '<Hhih'
@@ -968,7 +967,7 @@ class CmxRottV1(CmxRiffElement):
     def update(self):
         rifx = self.config.rifx
         int2word = utils.py_int2word
-        self.chunk = self.data['identifier'] + 4 * '\x00'
+        self.chunk = self.data['identifier'] + 4 * b'\x00'
         self.chunk += int2word(len(self.data['linestyles']), rifx)
         sig = '>BB' if rifx else '<BB'
         for item in self.data['linestyles']:
@@ -1016,7 +1015,7 @@ class CmxRotlV1(CmxRiffElement):
     def update(self):
         rifx = self.config.rifx
         int2word = utils.py_int2word
-        self.chunk = self.data['identifier'] + 4 * '\x00'
+        self.chunk = self.data['identifier'] + 4 * b'\x00'
         self.chunk += int2word(len(self.data['outlines']), rifx)
         sig = '>HHHHHH' if rifx else '<HHHHHH'
         for item in self.data['outlines']:
@@ -1043,7 +1042,7 @@ class CmxRoot(CmxList):
         CmxList.__init__(self, config, chunk, offset)
 
     def make_new_doc(self, config, root_id):
-        chunk = root_id + 4 * '\x00'
+        chunk = root_id + 4 * b'\x00'
         chunk += cmx_const.CDRX_ID if config.pack else cmx_const.CMX_ID
         return chunk
 

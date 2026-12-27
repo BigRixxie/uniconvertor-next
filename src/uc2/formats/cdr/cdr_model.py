@@ -52,19 +52,19 @@ def parse_trafo(obj):
     in object trafo field.
     """
     # Finds <loda> and <trfd> chunks
-    lgob_chunk = find_chunk(obj.childs, 'lgob')
-    trfl_chunk = find_chunk(lgob_chunk.childs, 'trfl')
-    obj.trfd = find_chunk(trfl_chunk.childs, 'trfd')
+    lgob_chunk = find_chunk(obj.childs, b'lgob')
+    trfl_chunk = find_chunk(lgob_chunk.childs, b'trfl')
+    obj.trfd = find_chunk(trfl_chunk.childs, b'trfd')
 
     data = obj.loda.chunk
 
     for item in obj.loda.data_list:
         if item[0] == const.DATA_OUTL:
-            obj.outl_id = str(data[item[1] + 8:item[1] + 12].encode('hex'))
+            obj.outl_id = data[item[1] + 8:item[1] + 12].hex()
         elif item[0] == const.DATA_FILD:
-            obj.fill_id = str(data[item[1] + 8:item[1] + 12].encode('hex'))
+            obj.fill_id = data[item[1] + 8:item[1] + 12].hex()
         elif item[0] == const.DATA_STLT:
-            obj.style_id = str(data[item[1] + 8:item[1] + 12].encode('hex'))
+            obj.style_id = data[item[1] + 8:item[1] + 12].hex()
 
     obj.trafo = obj.trfd.trafo
 
@@ -154,7 +154,7 @@ def parse_curve(obj):
         x = parse_size_value(data[offset + 4 + i * 8:offset + 8 + i * 8])
         y = parse_size_value(data[offset + 8 + i * 8:offset + 12 + i * 8])
 
-        point_type = ord(data[offset + 4 + pointnum * 8 + i])
+        point_type = data[offset + 4 + pointnum * 8 + i]
         if point_type & 0x10 == 0 and point_type & 0x20 == 0:
             marker = NODE_CUSP
         if point_type & 0x10 == 0x10:
@@ -223,20 +223,19 @@ class CdrGraphObj(RiffList):
 
     def update(self):
         # Finds <loda> and <trfd> chunks
-        lgob_chunk = find_chunk(self.childs, 'lgob')
-        trfl_chunk = find_chunk(lgob_chunk.childs, 'trfl')
-        self.trfd = find_chunk(trfl_chunk.childs, 'trfd')
+        lgob_chunk = find_chunk(self.childs, b'lgob')
+        trfl_chunk = find_chunk(lgob_chunk.childs, b'trfl')
+        self.trfd = find_chunk(trfl_chunk.childs, b'trfd')
 
         data = self.loda.chunk
 
         for item in self.loda.data_list:
             if item[0] == const.DATA_OUTL:
-                self.outl_id = str(data[item[1] + 8:item[1] + 12].encode('hex'))
+                self.outl_id = data[item[1] + 8:item[1] + 12].hex()
             elif item[0] == const.DATA_FILD:
-                self.fill_id = str(data[item[1] + 8:item[1] + 12].encode('hex'))
+                self.fill_id = data[item[1] + 8:item[1] + 12].hex()
             elif item[0] == const.DATA_STLT:
-                self.style_id = str(
-                    data[item[1] + 8:item[1] + 12].encode('hex'))
+                self.style_id = data[item[1] + 8:item[1] + 12].hex()
 
         self.trafo = self.trfd.trafo
 
@@ -393,7 +392,7 @@ class CdrCurve(CdrGraphObj):
             x = parse_size_value(data[offset + 4 + i * 8:offset + 8 + i * 8])
             y = parse_size_value(data[offset + 8 + i * 8:offset + 12 + i * 8])
 
-            point_type = ord(data[offset + 4 + pointnum * 8 + i])
+            point_type = data[offset + 4 + pointnum * 8 + i]
             if point_type & 0x10 == 0 and point_type & 0x20 == 0:
                 marker = NODE_CUSP
             if point_type & 0x10 == 0x10:
@@ -517,7 +516,7 @@ class CdrUniObject(RiffList):
 
     def resolve(self):
         name = 'Object'
-        if not self.obj_type is None and obj_parse.has_key(self.obj_type):
+        if not self.obj_type is None and self.obj_type in obj_parse:
             name = obj_parse[self.obj_type][1]
         return (False, name, str(self.chunk_size))
 
@@ -525,11 +524,11 @@ class CdrUniObject(RiffList):
         RiffList.do_update(self, presenter)
         self.obj_type = None
 
-        lgob_chunk = find_chunk(self.childs, 'lgob')
-        self.loda = find_chunk(lgob_chunk.childs, 'loda')
+        lgob_chunk = find_chunk(self.childs, b'lgob')
+        self.loda = find_chunk(lgob_chunk.childs, b'loda')
         self.obj_type = dword2py_int(self.loda.chunk[0x18:0x1c])
 
-        if not self.obj_type is None and obj_parse.has_key(self.obj_type):
+        if not self.obj_type is None and self.obj_type in obj_parse:
             parse_trafo(self)
             obj_parse[self.obj_type][0](self)
 
@@ -568,7 +567,7 @@ class CdrPage(RiffList):
 
     def translate(self, translator):
         if translator.start_page(self):
-            gobj_chunk = find_chunk(self.childs, 'gobj')
+            gobj_chunk = find_chunk(self.childs, b'gobj')
             layers = [] + gobj_chunk.childs
             layers.reverse()
             for layer in layers:
@@ -594,8 +593,8 @@ class CdrLayer(RiffList):
 
     def update(self):
         # Finds <loda> chunk
-        lgob_chunk = find_chunk(self.childs, 'lgob')
-        self.loda = find_chunk(lgob_chunk.childs, 'loda')
+        lgob_chunk = find_chunk(self.childs, b'lgob')
+        self.loda = find_chunk(lgob_chunk.childs, b'loda')
 
         for item in self.loda.data_list:
             if item[0] == const.DATA_NAME:
@@ -604,13 +603,13 @@ class CdrLayer(RiffList):
         try:
             # Gets layer name
             data = self.loda.chunk[offset:]
-            zero = '00'.decode('hex')
+            zero = b'\x00'
             self.layer_name = data.rstrip(zero).decode(
                 self.config.system_encoding)
             if self.version in [CDR12, CDR13]:
                 self.layer_name = (data.rstrip(zero) + zero).decode('utf-16')
             self.loda.cache_fields.append((offset, len(data), 'layer name'))
-        except:
+        except (UnicodeError, UnboundLocalError):
             self.layer_name = ''
 
     def translate(self, translator):
@@ -654,7 +653,7 @@ class CdrDocList(RiffList):
         RiffList.__init__(self, chunk)
 
     def update(self):
-        mcfg = find_chunk(self.childs, 'mcfg')
+        mcfg = find_chunk(self.childs, b'mcfg')
         data = mcfg.chunk
         offset = 12
         if self.version == CDR7: offset = 8
@@ -688,11 +687,11 @@ class CdrObject(RiffList):
     def do_update(self, presenter, action=False):
         type = None
 
-        lgob_chunk = find_chunk(self.childs, 'lgob')
-        loda_chunk = find_chunk(lgob_chunk.childs, 'loda')
+        lgob_chunk = find_chunk(self.childs, b'lgob')
+        loda_chunk = find_chunk(lgob_chunk.childs, b'loda')
         type = dword2py_int(loda_chunk.chunk[0x18:0x1c])
 
-        if not type is None and obj_dict.has_key(type):
+        if not type is None and type in obj_dict:
             new_obj = obj_dict[type](self.chunk)
             new_obj.parent = self.parent
             new_obj.version = self.version
@@ -740,19 +739,19 @@ class CdrFontProperty(RiffObject):
 
     def update(self):
         data = self.chunk[8:]
-        self.font_id = str(data[0:2].encode('hex'))
+        self.font_id = data[0:2].hex()
         self.cache_fields.append((8, 2, 'font id'))
 
         self.encoding = word2py_int(data[2:4])
         self.cache_fields.append((10, 2, 'font encoding'))
 
-        self.font_flags = str(data[4:18].encode('hex'))
+        self.font_flags = data[4:18].hex()
         self.cache_fields.append((12, 14, 'font flags'))
 
         try:
             # Gets font name
             data = data[18:52]
-            zero = '00'.decode('hex')
+            zero = b'\x00'
             if not self.version in [CDR6, CDR7, CDR8, CDR9]:
                 self.font_name = (data.rstrip(zero) + zero).decode('utf-16')
             else:
@@ -760,7 +759,7 @@ class CdrFontProperty(RiffObject):
                     self.config.system_encoding)
 
             self.cache_fields.append((26, len(data), 'font name'))
-        except:
+        except (UnicodeError, UnboundLocalError):
             self.font_name = ''
 
     def translate(self, translator):
@@ -781,12 +780,12 @@ class CdrFillProperty(RiffObject):
         return (True, name, str(self.chunk_size))
 
     def update(self):
-        self.fill_id = str(self.chunk[8:12].encode('hex'))
+        self.fill_id = self.chunk[8:12].hex()
         self.cache_fields.append((8, 4, 'fill id'))
 
         offset = 12
         if self.version == CDR13: offset += 8
-        self.fill_type = ord(self.chunk[offset])
+        self.fill_type = self.chunk[offset]
 
         self.cache_fields.append((offset, 1, 'fill type'))
 
@@ -796,7 +795,7 @@ class CdrFillProperty(RiffObject):
 
         offset = 16
         if self.version == CDR13: offset = 35
-        self.color_space_type = ord(self.chunk[offset])
+        self.color_space_type = self.chunk[offset]
         self.cache_fields.append((offset, 1, 'color space type'))
 
         offset = 24
@@ -826,7 +825,7 @@ class CdrOutlineProperty(RiffObject):
         return (True, name, str(self.chunk_size))
 
     def update(self):
-        self.stroke_id = str(self.chunk[8:12].encode('hex'))
+        self.stroke_id = self.chunk[8:12].hex()
         self.cache_fields.append((8, 4, 'outline id'))
 
         data = self.chunk[8:]
@@ -846,13 +845,13 @@ class CdrOutlineProperty(RiffObject):
             offset = 40
             dash_offset = 116
 
-        self.stroke_spec = ord(data[ls_offset])
+        self.stroke_spec = data[ls_offset]
         self.cache_fields.append((ls_offset + 8, 1, 'outline specification'))
 
-        self.stroke_caps = ord(data[lc_offset])
+        self.stroke_caps = data[lc_offset]
         self.cache_fields.append((lc_offset + 8, 1, 'outline caps'))
 
-        self.stroke_join = ord(data[ct_offset])
+        self.stroke_join = data[ct_offset]
         self.cache_fields.append((ct_offset + 8, 1, 'outline corners'))
 
         self.stroke_width = parse_size_value(data[lw_offset:lw_offset + 4])
@@ -862,7 +861,7 @@ class CdrOutlineProperty(RiffObject):
         self.cache_fields.append((dash_offset + 8, 2, 'number of dash records'))
 
         if dashnum > 0:
-            self.stroke_dashes = range(dashnum)
+            self.stroke_dashes = list(range(dashnum))
             for i in self.stroke_dashes:
                 dash = word2py_int(
                     data[dash_offset + 2 + i * 2:dash_offset + 4 + i * 2])
@@ -871,7 +870,7 @@ class CdrOutlineProperty(RiffObject):
                 (dash_offset + 10, 2 * dashnum, 'dash records'))
 
         offset += 0x30
-        self.color_space_type = ord(data[offset])
+        self.color_space_type = data[offset]
         self.cache_fields.append((offset + 8, 1, 'color space type'))
 
         offset += 16
@@ -958,16 +957,16 @@ class CdrTrafoProperty(RiffObject):
 
 
 generic_dict = {
-    'doc ': CdrDocList,
-    'page': CdrPage,
-    'layr': CdrLayer,
-    'grp ': CdrGroup,
-    'obj ': CdrUniObject,
-    'bmp ': CdrBMPStorage,
-    'font': CdrFontProperty,
-    'fild': CdrFillProperty,
-    'fill': CdrFillProperty,
-    'outl': CdrOutlineProperty,
-    'loda': CdrLodaProperty,
-    'trfd': CdrTrafoProperty,
+    b'doc ': CdrDocList,
+    b'page': CdrPage,
+    b'layr': CdrLayer,
+    b'grp ': CdrGroup,
+    b'obj ': CdrUniObject,
+    b'bmp ': CdrBMPStorage,
+    b'font': CdrFontProperty,
+    b'fild': CdrFillProperty,
+    b'fill': CdrFillProperty,
+    b'outl': CdrOutlineProperty,
+    b'loda': CdrLodaProperty,
+    b'trfd': CdrTrafoProperty,
 }

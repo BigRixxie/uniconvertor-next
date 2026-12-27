@@ -156,7 +156,7 @@ def set_sk2_style(sk1_style, dest_obj=None):
 
 def set_sk2_txt_style(source_text, dest_obj):
     sk1_style = source_text.properties
-    font = sk1_style.font.decode('latin1').encode('utf8')
+    font = sk1_style.font
     sk2_style = [[], [], [], []]
     text_style = [font, 'Regular', sk1_style.font_size,
                   SK2_TEXT_ALIGN[source_text.horiz_align], [], True]
@@ -253,7 +253,7 @@ class SK_to_SK2_Translator(object):
         return dest_objs
 
     def translate_layer(self, dest_parent, source_layer):
-        name = source_layer.name.decode('latin1').encode('utf8')
+        name = source_layer.name
         props = get_sk2_layer_props(source_layer)
         dest_layer = sk2_model.Layer(dest_parent.config, dest_parent, name)
         color = get_sk2_color(source_layer.layer_color)
@@ -316,7 +316,7 @@ class SK_to_SK2_Translator(object):
         return dest_curve
 
     def translate_text(self, dest_parent, source_text):
-        text = source_text.text.decode('latin1').encode('utf8')
+        text = source_text.text
         trafo = list(source_text.trafo)
         if len(source_text.trafo) == 2:
             trafo = [1.0, 0.0, 0.0, 1.0] + trafo

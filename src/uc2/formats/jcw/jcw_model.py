@@ -79,7 +79,7 @@ class JCW_Palette(BinaryModelObject):
 
 
 class JCW_Color(BinaryModelObject):
-    valbytes = ''
+    valbytes = b''
     name = ''
     namesize = JCW_NAMESIZE
     colorspace = 0
@@ -96,20 +96,17 @@ class JCW_Color(BinaryModelObject):
     def parse(self, loader):
         self.chunk = loader.readbytes(8 + self.namesize)
         self.valbytes = self.chunk[0:8]
-        self.name = self.chunk[8:]. \
-            decode('iso-8859-1', errors='ignore').encode('utf-8')
+        self.name = self.chunk[8:].split(b'\x00')[0].decode('iso-8859-1')
 
     def update_for_sword(self):
         self.cache_fields.append((0, 8, 'color vals'))
         self.cache_fields.append((8, self.namesize, 'color name'))
 
     def update_for_save(self):
-        self.chunk = ''
+        self.chunk = b''
         self.chunk += self.valbytes
-        self.chunk += self.name.decode('utf-8'). \
-            encode('iso-8859-1', errors='ignore')
-        if len(self.name) < self.namesize:
-            self.chunk += '\x00' * (self.namesize - len(self.name))
+        name = self.name.encode('iso-8859-1', errors='ignore')
+        self.chunk += name[:self.namesize].ljust(self.namesize, b'\x00')
 
     def save(self, saver):
         saver.write(self.chunk)

@@ -20,6 +20,7 @@ import os
 import sys
 
 from uc2.formats.generic_filters import AbstractLoader, AbstractSaver
+from uc2.utils import pyliteral
 from uc2.formats.sk import sk_model, sk_const
 
 LOG = logging.getLogger(__name__)
@@ -49,10 +50,10 @@ class SK_Loader(AbstractLoader):
         self.parent_stack = []
         self.obj_style = []
         self.style_dict = {}
-        self.fileptr.readline()
+        self.readline()
         self.style_obj = sk_model.Style()
         while True:
-            self.line = self.fileptr.readline()
+            self.line = self.readline()
             if not self.line:
                 break
             self.line = self.line.rstrip('\r\n')
@@ -61,8 +62,7 @@ class SK_Loader(AbstractLoader):
 
             if self.line:
                 try:
-                    code = compile('self.' + self.line, '<string>', 'exec')
-                    exec code
+                    pyliteral.call(self, self.line, self.instructions)
                 except Exception as e:
                     LOG.error('Parsing error in "%s"', self.line)
                     LOG.error('Error traceback: %s', e)
@@ -210,7 +210,7 @@ class SK_Loader(AbstractLoader):
         if not isinstance(args[0], tuple):
             pformat = args[0]
             orientation = args[1]
-            if pformat not in sk_const.PAGE_FORMATS.keys():
+            if pformat not in sk_const.PAGE_FORMATS:
                 pformat = 'A4'
             size = sk_const.PAGE_FORMATS[pformat]
         else:
@@ -374,8 +374,11 @@ class SK_Loader(AbstractLoader):
         self.string = ''
 
 
+SK_Loader.instructions = pyliteral.public_methods(SK_Loader, AbstractLoader)
+
+
 class SK_Saver(AbstractSaver):
     name = 'SK_Saver'
 
     def do_save(self):
-        self.model.write_content(self.fileptr)
+        self.model.write_content(self)

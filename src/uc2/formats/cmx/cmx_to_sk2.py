@@ -148,13 +148,11 @@ class CMX_to_SK2_Translator(object):
 
     def _decode(self, val):
         if self.v1:
-            return val.decode(self.cmx_cfg.fallback_encoding,
-                              'replace').encode('utf8')
+            return val.decode(self.cmx_cfg.fallback_encoding, 'replace')
         try:
-            return val.decode(self.cmx_cfg.system_encoding).encode('utf8')
-        except:
-            return val.decode(self.cmx_cfg.fallback_encoding,
-                              'replace').encode('utf8')
+            return val.decode(self.cmx_cfg.system_encoding)
+        except UnicodeDecodeError:
+            return val.decode(self.cmx_cfg.fallback_encoding, 'replace')
 
     def translate_doc(self):
         riff_pages = [item[0] for item in self.cmx_model.chunk_map['pages']]
@@ -226,9 +224,9 @@ class CMX_to_SK2_Translator(object):
         outline_index = el.data.get('outline')
         if outline_index is not None:
             # outline (style, screen, color, arrowheads, pen, dash)
-            outline = self._get_prop('rotl', 'outlines', outline_index - 1)
+            outline = self._get_prop(b'rotl', 'outlines', outline_index - 1)
             # style bytes
-            spec, capjoin = self._get_prop('rott', 'linestyles', outline[0] - 1)
+            spec, capjoin = self._get_prop(b'rott', 'linestyles', outline[0] - 1)
             if not spec & 1:
                 join = CMX_JOIN_MAP.get((capjoin & 0xf0) >> 4,
                                         sk2const.JOIN_MITER)
@@ -236,14 +234,14 @@ class CMX_to_SK2_Translator(object):
 
                 # width
                 # pen: (width, aspect, angle, matrix_flag, matrix(opt))
-                width = self._get_prop('rpen', 'pens', outline[4] - 1)[0]
+                width = self._get_prop(b'rpen', 'pens', outline[4] - 1)[0]
                 width *= self.scale
 
                 color = self._get_color(outline[2])
 
                 # dashes
                 dashes = [] if not spec & 0x04 else list(
-                    self._get_prop('rdot', 'dashes', outline[5] - 1))
+                    self._get_prop(b'rdot', 'dashes', outline[5] - 1))
 
                 LOG.info('DASHES %s', dashes)
 

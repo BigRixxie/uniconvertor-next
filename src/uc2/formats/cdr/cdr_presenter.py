@@ -31,7 +31,7 @@ class CDR_Presenter(BinaryModelPresenter):
     config = None
     doc_file = ''
     model = None
-    version = 'CDRC'
+    version = b'CDRC'
 
     def __init__(self, appdata, cnf={}):
         self.config = CDR_Config()

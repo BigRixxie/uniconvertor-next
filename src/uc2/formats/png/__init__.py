@@ -22,7 +22,7 @@ from uc2.formats.sk2.crenderer import CairoRenderer
 from uc2.utils.fsutils import get_fileptr
 from uc2.utils.mixutils import merge_cnf
 
-PNG_ID = '\x89\x50\x4e\x47'
+PNG_ID = b'\x89\x50\x4e\x47'
 
 
 def png_loader(appdata, filename=None, fileptr=None, translate=True, cnf=None, **kw):
@@ -31,8 +31,6 @@ def png_loader(appdata, filename=None, fileptr=None, translate=True, cnf=None, *
 
 def png_saver(sk2_doc, filename=None, fileptr=None, translate=True, cnf=None, **kw):
     cnf = merge_cnf(cnf, kw)
-    if filename and not fileptr:
-        fileptr = get_fileptr(filename, True)
     page = sk2_doc.methods.get_page()
     scale = abs(float(cnf.get('image_scale', 1.0))) or 1.0
     w, h = [scale * item for item in page.page_format[1]]
@@ -51,6 +49,8 @@ def png_saver(sk2_doc, filename=None, fileptr=None, translate=True, cnf=None, **
         rend.antialias_flag = not any([not item.properties[3], not antialias_flag])
         rend.render(ctx, item.childs)
 
+    if filename and not fileptr:
+        fileptr = get_fileptr(filename, True)
     surface.write_to_png(fileptr)
     fileptr.close()
 

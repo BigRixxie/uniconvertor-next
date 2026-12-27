@@ -15,10 +15,11 @@
 #  You should have received a copy of the GNU Affero General Public License
 #  along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-from cStringIO import StringIO
+from io import BytesIO
 from uc2.formats.sk2 import crenderer
 from uc2 import libgeom
 import cairo
+from functools import reduce
 
 
 def render(objs, cms):
@@ -35,6 +36,6 @@ def render(objs, cms):
     rend.antialias_flag = True
     rend.render(ctx, objs)
 
-    image_stream = StringIO()
+    image_stream = BytesIO()
     surface.write_to_png(image_stream)
     return image_stream

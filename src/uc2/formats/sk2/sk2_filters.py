@@ -19,6 +19,7 @@ import logging
 
 from uc2 import libimg, sk2const
 from uc2.formats.generic_filters import AbstractLoader, AbstractSaver
+from uc2.utils import pyliteral
 from uc2.formats.sk2 import sk2_model
 from uc2.formats.sk2.crenderer import CairoRenderer
 
@@ -35,26 +36,29 @@ class SK2_Loader(AbstractLoader):
         self.model = None
         self.break_flag = False
         self.parent_stack = []
-        line = self.fileptr.readline()
+        line = self.readline()
         if not line[:len(sk2const.SK2DOC_ID)] == sk2const.SK2DOC_ID:
-            while self.fileptr.readline().rstrip('\n') != sk2const.SK2DOC_START:
-                pass
+            while line and line.rstrip('\n') != sk2const.SK2DOC_START:
+                line = self.readline()
         while True:
             if self.break_flag:
                 break
-            self.line = self.fileptr.readline()
-            self.line = self.line.rstrip('\n')
+            self.line = self.readline()
+            if not self.line:
+                break
+            self.line = self.line.rstrip('\r\n')
 
             self.check_loading()
 
             if self.line:
                 try:
-                    code = compile('self.' + self.line, '<string>', 'exec')
-                    exec code
-                except Exception as e:
-                    msg = 'Parsing error in "%s"', self.line
+                    pyliteral.call(self, self.line, self.instructions)
+                except Exception:
+                    msg = 'Parsing error in "%s"' % self.line[:200]
                     self.send_error(msg)
                     raise
+        if self.model is None:
+            raise ValueError('There is no document in the file')
 
     def obj(self, tag):
         obj_cid = sk2_model.TAGNAME_TO_CID[tag]
@@ -94,6 +98,9 @@ class SK2_Loader(AbstractLoader):
             self.break_flag = True
 
 
+SK2_Loader.instructions = pyliteral.public_methods(SK2_Loader, AbstractLoader)
+
+
 class SK2_Saver(AbstractSaver):
     name = 'SK2_Saver'
 
@@ -124,8 +131,8 @@ class SK2_Saver(AbstractSaver):
     def save_obj(self, obj):
         self.writeln("obj('%s')" % sk2_model.CID_TO_TAGNAME[obj.cid])
         props = obj.__dict__
-        keys = props.keys() if not obj.is_pixmap \
-            else props.keys() + ['bitmap', 'alpha_channel']
+        keys = list(props.keys()) if not obj.is_pixmap \
+            else list(props.keys()) + ['bitmap', 'alpha_channel']
         for item in keys:
             if item not in sk2_model.GENERIC_FIELDS and \
                     not item.startswith('cache') and \

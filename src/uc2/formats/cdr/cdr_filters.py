@@ -24,7 +24,7 @@ from uc2.formats.generic_filters import AbstractLoader, AbstractSaver
 
 class CDR_Loader(AbstractLoader):
     name = 'CDR_Loader'
-    version = 'CDRC'
+    version = b'CDRC'
     obj_map = {}
 
     tr_objs = 0
@@ -69,19 +69,19 @@ class CDR_Loader(AbstractLoader):
 
     def get_class(self, identifier, list_identifier=''):
         if list_identifier:
-            if self.obj_map.has_key(list_identifier):
+            if list_identifier in self.obj_map:
                 return self.obj_map[list_identifier]
             else:
                 return model.RiffList
         else:
-            if self.obj_map.has_key(identifier):
+            if identifier in self.obj_map:
                 return self.obj_map[identifier]
             else:
                 return model.RiffObject
 
     def parse_stream(self, fileptr):
         identifier = fileptr.read(4)
-        if identifier == 'LIST':
+        if identifier == b'LIST':
             return self.parse_list(fileptr, identifier)
         else:
             return self.parse_object(fileptr, identifier)
@@ -93,7 +93,7 @@ class CDR_Loader(AbstractLoader):
         size = get_chunk_size(size_field)
         offset = fileptr.tell()
 
-        if list_identifier == 'cmpr':
+        if list_identifier == b'cmpr':
             fileptr.seek(offset)
             self.stream_start = offset
             self.stream_size = get_chunk_size(size_field)
@@ -128,7 +128,7 @@ class CDR_Loader(AbstractLoader):
 
     def parse_cmpr_list(self, buff):
         obj = model.RiffCmprList(buff)
-        import StringIO, zlib
+        import io, zlib
         compressedsize = dword2py_int(buff[12:16])
 
         decomp = zlib.decompressobj()
@@ -139,7 +139,7 @@ class CDR_Loader(AbstractLoader):
         for i in range(0, len(blocksizesdata), 4):
             blocksizes.append(dword2py_int(blocksizesdata[i:i + 4]))
 
-        stream = StringIO.StringIO(uncompresseddata)
+        stream = io.BytesIO(uncompresseddata)
         self.stream_decompr_size = len(uncompresseddata)
         while stream.tell() < len(uncompresseddata):
             ret = self.parse_comressed_stream(stream, blocksizes)
@@ -149,7 +149,7 @@ class CDR_Loader(AbstractLoader):
 
     def parse_comressed_stream(self, stream, blocksizes):
         identifier = stream.read(4)
-        if identifier == 'LIST':
+        if identifier == b'LIST':
             return self.parse_compressed_list(stream, identifier, blocksizes)
         else:
             return self.parse_compressed_object(stream, identifier, blocksizes)

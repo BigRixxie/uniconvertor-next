@@ -18,7 +18,7 @@
 
 from uc2.uc2const import COLOR_RGB, COLOR_CMYK, COLOR_GRAY
 
-XAR_SIGNATURE = 'XARA' + '\xa3\xa3\r\n'
+XAR_SIGNATURE = b'XARA' + b'\xa3\xa3\r\n'
 
 CO_ORDINATES_DPI = 72000.0
 

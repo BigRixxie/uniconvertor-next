@@ -145,7 +145,7 @@ def pick_page_format_name(width, height):
         size = (height, width)
     else:
         size = (width, height)
-    for name, fzise in uc2const.PAGE_FORMATS.items():
+    for name, fzise in list(uc2const.PAGE_FORMATS.items()):
         if is_equal_points(fzise, size, 2):
             return name
     return _('Custom')
@@ -472,7 +472,7 @@ class XAR_to_SK2_Translator(object):
             pass  # TODO: this type is not in the list of sk2 supported
 
         if colour is None:
-            rgb = cms.hexcolor_to_rgb(b"#%s" % rec.rgbcolour)
+            rgb = cms.hexcolor_to_rgb("#%s" % rec.rgbcolour)
             colour = [uc2const.COLOR_RGB, rgb, 1.0, rec.colour_name]
 
         self.colors[rec.idx] = colour
@@ -502,8 +502,9 @@ class XAR_to_SK2_Translator(object):
 
     # Document info tags
     def handle_documentcomment(self, rec, cfg):
-        metainfo = [b'', b'', b'', b'']
-        metainfo[3] = b64encode(rec.comment)
+        metainfo = ['', '', '', '']
+        metainfo[3] = b64encode(
+            rec.comment.encode('utf-8')).decode('ascii')
         self.sk2_mtds.set_doc_metainfo(metainfo)
 
 #    def handle_documentdates(self, rec, cfg): pass
@@ -973,7 +974,7 @@ class XAR_to_SK2_Translator(object):
 
     # vanilla text story objects
     def handle_text_story_simple(self, rec, cfg):
-        text = b'\n'.join(self.buffer_text)
+        text = '\n'.join(self.buffer_text)
         self.buffer_text = []
         point = apply_trafo_to_point(rec.anchor, self.trafo)
         el = sk2_model.Text(
@@ -987,7 +988,7 @@ class XAR_to_SK2_Translator(object):
         self.stack.append(el)
 
     def handle_text_story_complex(self, rec, cfg):
-        text = b'\n'.join(self.buffer_text)
+        text = '\n'.join(self.buffer_text)
         self.buffer_text = []
         tr = [rec.a, rec.b, rec.c, rec.d, rec.e/1000.0, rec.f/1000.0]
         trafo = multiply_trafo(tr, self.get_trafo())
@@ -1072,13 +1073,13 @@ class XAR_to_SK2_Translator(object):
     # other text story related objects
     def handle_text_line(self, rec, cfg):
         if self.buffer_text_line:
-            line = b''.join(self.buffer_text_line)
+            line = ''.join(self.buffer_text_line)
             self.buffer_text_line = []
             self.buffer_text.append(line)
 
     def handle_text_string(self, rec, cfg):
         string = rec.chunk[xar_const.XAR_RECORD_HEADER_SIZE:]
-        string = string.decode('utf_16_le').encode('utf-8')
+        string = string.decode('utf_16_le')
         self.buffer_text_line.append(string)
 
     def handle_text_char(self, rec, cfg):
@@ -1476,7 +1477,7 @@ class XAR_to_SK2_Translator(object):
     def get_path(self, rec):
         # TODO: process style['path_flags'], desirable but not necessary
         paths = []
-        for closed, points in self.xar_mtds.read_path(zip(rec.verb, rec.coord)):
+        for closed, points in self.xar_mtds.read_path(list(zip(rec.verb, rec.coord))):
             marker = sk2const.CURVE_CLOSED if closed else sk2const.CURVE_OPENED
             path = []
             for point in points:

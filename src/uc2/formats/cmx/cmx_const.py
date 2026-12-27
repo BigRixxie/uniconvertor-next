@@ -15,59 +15,59 @@
 #  You should have received a copy of the GNU Affero General Public License
 #  along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-LIST_ID = 'LIST'
-ROOT_ID = 'RIFF'
-ROOTX_ID = 'RIFX'
-CMX_ID = 'CMX1'
-CDRX_ID = 'CDRX'
+LIST_ID = b'LIST'
+ROOT_ID = b'RIFF'
+ROOTX_ID = b'RIFX'
+CMX_ID = b'CMX1'
+CDRX_ID = b'CDRX'
 LIST_IDS = (LIST_ID, ROOT_ID, ROOTX_ID)
 
-CONT_ID = 'cont'
-CONT_FILE_ID = '{Corel Binary Meta File}'
-CONT_OS_ID_WIN = 'Windows 3.1'
-CONT_OS_ID_MAC = 'Macintosh'
-CONT_BYTE_ORDER_LE = '\x32\x00\x00\x00'
-CONT_BYTE_ORDER_BE = '\x34\x00\x00\x00'
-CONT_COORDSIZE_16BIT = '\x32\x00'
-CONT_COORDSIZE_32BIT = '\x34\x00'
-CONT_MAJOR_V1 = '\x31\x00\x00\x00'
-CONT_MAJOR_V2 = '\x32\x00\x00\x00'
-CONT_MINOR = '\x30\x00\x00\x00'
-CONT_UNIT_MM = '\x23\x00'
-CONT_UNIT_IN = '\x40\x00'
+CONT_ID = b'cont'
+CONT_FILE_ID = b'{Corel Binary Meta File}'
+CONT_OS_ID_WIN = b'Windows 3.1'
+CONT_OS_ID_MAC = b'Macintosh'
+CONT_BYTE_ORDER_LE = b'\x32\x00\x00\x00'
+CONT_BYTE_ORDER_BE = b'\x34\x00\x00\x00'
+CONT_COORDSIZE_16BIT = b'\x32\x00'
+CONT_COORDSIZE_32BIT = b'\x34\x00'
+CONT_MAJOR_V1 = b'\x31\x00\x00\x00'
+CONT_MAJOR_V2 = b'\x32\x00\x00\x00'
+CONT_MINOR = b'\x30\x00\x00\x00'
+CONT_UNIT_MM = b'\x23\x00'
+CONT_UNIT_IN = b'\x40\x00'
 CONT_UNITS = {CONT_UNIT_IN: 'inches', CONT_UNIT_MM: 'mm'}
-CONT_FACTOR_MM = '\x48\xaf\xbc\x9a\xf2\xd7\x7a\x3e'
-CONT_FACTOR_IN = '\xfc\xa9\xf1\xd2\x4d\x62\x50\x3f'
+CONT_FACTOR_MM = b'\x48\xaf\xbc\x9a\xf2\xd7\x7a\x3e'
+CONT_FACTOR_IN = b'\xfc\xa9\xf1\xd2\x4d\x62\x50\x3f'
 
-CCMM_ID = 'ccmm'
+CCMM_ID = b'ccmm'
 CCMM_DUMP = \
-    '\x50\x50\x00\x00\x00\x04\x00\x00\x4c\x02\x00\x00\x00\x00\x00\x00' \
-    '\x04\x00\x00\x00\x80\x6a\xbc\x34\x80\x95\x43\x1b\x8c\x97\x6e\x02' \
-    '\xc0\xf1\xd2\x2d\x80\x1e\x85\x5b\x60\x64\x3b\x0f\x80\x3d\x0a\x17' \
-    '\xc0\x4b\x37\x09\x00\xc5\x8f\x79\x33\x33\x02\x00\x33\x33\x02\x00' \
-    '\x33\x33\x02\x00\x01\x00\x00\x00'
+    b'\x50\x50\x00\x00\x00\x04\x00\x00\x4c\x02\x00\x00\x00\x00\x00\x00' \
+    b'\x04\x00\x00\x00\x80\x6a\xbc\x34\x80\x95\x43\x1b\x8c\x97\x6e\x02' \
+    b'\xc0\xf1\xd2\x2d\x80\x1e\x85\x5b\x60\x64\x3b\x0f\x80\x3d\x0a\x17' \
+    b'\xc0\x4b\x37\x09\x00\xc5\x8f\x79\x33\x33\x02\x00\x33\x33\x02\x00' \
+    b'\x33\x33\x02\x00\x01\x00\x00\x00'
 
-PACK_ID = 'pack'
-CPNG_ID = 'CPng'
-CPNG_FLAGS = '\x01\x00\x04\x00'
+PACK_ID = b'pack'
+CPNG_ID = b'CPng'
+CPNG_FLAGS = b'\x01\x00\x04\x00'
 
-DISP_ID = 'DISP'
-PAGE_ID = 'page'
-INFO_ID = 'INFO'
-IKEY_ID = 'IKEY'
-ICMT_ID = 'ICMT'
+DISP_ID = b'DISP'
+PAGE_ID = b'page'
+INFO_ID = b'INFO'
+IKEY_ID = b'IKEY'
+ICMT_ID = b'ICMT'
 
-RCLR_ID = 'rclr'
-RDOT_ID = 'rdot'
-RPEN_ID = 'rpen'
-ROTT_ID = 'rott'
-ROTA_ID = 'rota'
-ROTL_ID = 'rotl'
+RCLR_ID = b'rclr'
+RDOT_ID = b'rdot'
+RPEN_ID = b'rpen'
+ROTT_ID = b'rott'
+ROTA_ID = b'rota'
+ROTL_ID = b'rotl'
 
-RSCR_ID = 'rscr'
-RSCR_RECORD = '\x00\x00\x3c\x00\x00\x00\x00\x00\xc2\x01\x00\x00\x00\x00'
+RSCR_ID = b'rscr'
+RSCR_RECORD = b'\x00\x00\x3c\x00\x00\x00\x00\x00\xc2\x01\x00\x00\x00\x00'
 
-RLST_ID = 'rlst'
+RLST_ID = b'rlst'
 RLST_ASSOCIATION_LENS = 1
 RLST_ASSOCIATION_COMPONENT = 2
 RLST_ASSOCIATION_TRANSFO = 3
@@ -76,11 +76,11 @@ RLST_TYPE_INSTRUCTION = 0
 RLST_TYPE_PROCEDURE = 4
 RLST_TYPE_LAYER = 9
 
-INDX_ID = 'indx'
-IXLR_ID = 'ixlr'
-IXTL_ID = 'ixtl'
-IXPG_ID = 'ixpg'
-IXMR_ID = 'ixmr'
+INDX_ID = b'indx'
+IXLR_ID = b'ixlr'
+IXTL_ID = b'ixtl'
+IXPG_ID = b'ixpg'
+IXMR_ID = b'ixmr'
 
 # COLOR SECTION
 CMX_INVALID = 'INVALID'
@@ -259,9 +259,9 @@ INSTR_CODES = {
     TEXT_FRAME: 'TextFrame',
 }
 
-INSTR_PAGE_TAIL = '\x00\x00\x00\x00\x01\x00\x00\x00\x00\x00\x00\x00'
-INSTR_LAYER_TAIL = '\x01\x00'
-INSTR_GROUP_TAIL = '\x00\x00'
+INSTR_PAGE_TAIL = b'\x00\x00\x00\x00\x01\x00\x00\x00\x00\x00\x00\x00'
+INSTR_LAYER_TAIL = b'\x01\x00'
+INSTR_GROUP_TAIL = b'\x00\x00'
 
 INSTR_FILL_FLAG = 0x01
 INSTR_STROKE_FLAG = 0x02

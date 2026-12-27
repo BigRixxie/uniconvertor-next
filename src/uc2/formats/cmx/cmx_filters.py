@@ -27,7 +27,7 @@ class CmxLoader(AbstractBinaryLoader):
     def do_load(self):
         self.fileptr.seek(0, 0)
         dwords, size = self.read_header()
-        self.model = cmx_model.CmxRoot(self.config, ''.join(dwords))
+        self.model = cmx_model.CmxRoot(self.config, b''.join(dwords))
         self.parent_stack = [self.model]
         self.parse(size)
         self.parent_stack = None
@@ -36,7 +36,7 @@ class CmxLoader(AbstractBinaryLoader):
         identifier = self.fileptr.read(4)
         sz = self.fileptr.read(4)
         name = self.fileptr.read(4) \
-            if identifier in cmx_const.LIST_IDS else ''
+            if identifier in cmx_const.LIST_IDS else b''
         shift = 4 if name else 0
         size = utils.dword2py_int(sz, self.config.rifx) - shift
         size += 1 if size > (size // 2) * 2 else 0
@@ -49,9 +49,9 @@ class CmxLoader(AbstractBinaryLoader):
             dwords, size = self.read_header()
 
             if not dwords[2]:
-                dwords.append(self.fileptr.read(size))
+                dwords.append(self.read_chunk(size))
 
-            chunk = ''.join(dwords)
+            chunk = b''.join(dwords)
             node = cmx_model.make_cmx_chunk(self.config, chunk, offset=offset)
             self.parent_stack[-1].add(node)
 

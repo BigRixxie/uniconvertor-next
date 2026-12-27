@@ -87,8 +87,9 @@ class PEC_to_SK2_Translator(object):
                 processor.stop(cmd.dx, cmd.dy)
 
     def handle_pec_header(self, rec):
-        metainfo = [b'', b'', b'', b'']
-        metainfo[3] = b64encode(rec.chunk.split(pes_const.DATA_TERMINATOR)[0])
+        metainfo = ['', '', '', '']
+        metainfo[3] = b64encode(
+            rec.chunk.split(pes_const.DATA_TERMINATOR)[0]).decode('ascii')
         self.sk2_mtds.set_doc_metainfo(metainfo)
 
         colors = []

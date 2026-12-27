@@ -43,9 +43,9 @@ class RIFF_Loader(AbstractLoader):
 
     def parse_stream(self, fileptr):
         identifier = fileptr.read(4)
-        if identifier == 'LIST':
+        if identifier == b'LIST':
             return self.parse_list(fileptr, identifier)
-        elif identifier == 'pack':
+        elif identifier == b'pack':
             return self.parse_pack(fileptr, identifier)
         else:
             return self.parse_object(fileptr, identifier)
@@ -57,7 +57,7 @@ class RIFF_Loader(AbstractLoader):
         size = get_chunk_size(size_field)
         offset = fileptr.tell()
 
-        if list_identifier == 'cmpr':
+        if list_identifier == b'cmpr':
             fileptr.seek(offset)
             chunk = fileptr.read(size - 4)
             return self.parse_cmpr_list(identifier + size_field + \
@@ -91,10 +91,10 @@ class RIFF_Loader(AbstractLoader):
         chunk = fileptr.read(size)
         obj = model.RiffPackObject(identifier + size_field + chunk)
 
-        import StringIO, zlib
+        import io, zlib
         decomp = zlib.decompressobj()
         uncompresseddata = decomp.decompress(chunk[12:])
-        stream = StringIO.StringIO(uncompresseddata)
+        stream = io.BytesIO(uncompresseddata)
 
         while stream.tell() < len(uncompresseddata):
             ret = self.parse_stream(stream)
@@ -104,7 +104,7 @@ class RIFF_Loader(AbstractLoader):
 
     def parse_cmpr_list(self, buff):
         obj = model.RiffCmprList(buff)
-        import StringIO, zlib
+        import io, zlib
         compressedsize = dword2py_int(buff[12:16])
 
         decomp = zlib.decompressobj()
@@ -115,7 +115,7 @@ class RIFF_Loader(AbstractLoader):
         for i in range(0, len(blocksizesdata), 4):
             blocksizes.append(dword2py_int(blocksizesdata[i:i + 4]))
 
-        stream = StringIO.StringIO(uncompresseddata)
+        stream = io.BytesIO(uncompresseddata)
         while stream.tell() < len(uncompresseddata):
             ret = self.parse_comressed_stream(stream, blocksizes)
             obj.childs.append(ret)
@@ -124,7 +124,7 @@ class RIFF_Loader(AbstractLoader):
 
     def parse_comressed_stream(self, stream, blocksizes):
         identifier = stream.read(4)
-        if identifier == 'LIST':
+        if identifier == b'LIST':
             return self.parse_compressed_list(stream, identifier, blocksizes)
         else:
             return self.parse_compressed_object(stream, identifier, blocksizes)

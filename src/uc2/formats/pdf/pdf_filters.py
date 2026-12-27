@@ -19,7 +19,7 @@ import os
 
 from uc2.formats.generic_filters import AbstractSaver
 
-import pdfgen
+from . import pdfgen
 
 
 class PDF_Saver(AbstractSaver):

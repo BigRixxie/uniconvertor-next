@@ -44,9 +44,3 @@ class RIFF_Presenter(BinaryModelPresenter):
     def new(self):
         self.model = model.RiffRootList()
         self.model.childs = []
-
-    def traslate_from_pdxf(self, pdxf_doc):
-        pass
-
-    def traslate_to_pdxf(self, pdxf_doc):
-        pass

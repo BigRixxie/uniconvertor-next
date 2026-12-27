@@ -70,7 +70,7 @@ def check_corel_pal(path):
     i = 0
     while i < 20:
         line = fileptr.readline()
-        if not line.find('<palette') == -1:
+        if not line.find(b'<palette') == -1:
             ret = True
             break
         i += 1

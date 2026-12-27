@@ -15,10 +15,10 @@
 #  You should have received a copy of the GNU Affero General Public License
 #  along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-WMF_SIGNATURE = '\xd7\xcd\xc6\x9a'
-METAFILETYPES = ('\x01\x00', '\x02\x00')
-METAVERSIONS = ('\x00\x01', '\x00\x03')
-EOF_RECORD = '\x03\x00\x00\x00\x00\x00'
+WMF_SIGNATURE = b'\xd7\xcd\xc6\x9a'
+METAFILETYPES = (b'\x01\x00', b'\x02\x00')
+METAVERSIONS = (b'\x00\x01', b'\x00\x03')
+EOF_RECORD = b'\x03\x00\x00\x00\x00\x00'
 
 META_DPI = 1440
 META_W = 11905.51

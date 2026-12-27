@@ -22,6 +22,7 @@ from uc2 import libgeom
 from uc2.formats.plt import plt_model
 from uc2.formats.plt.plt_const import SK2_to_PLT_TRAFO, PLT_to_SK2_TRAFO
 from uc2.formats.sk2 import sk2_model
+from uc2.utils import round_int
 
 
 class PLT_to_SK2_Translator(object):
@@ -108,11 +109,11 @@ class SK2_to_PLT_Translator(object):
                 for path in paths:
                     if self.plt_doc.config.plt_optimize:
                         rl = self.plt_doc.config.plt_rounding_level
-                        path[0] = [round(x / rl) * rl for x in path[0]]
+                        path[0] = [round_int(x / rl) * rl for x in path[0]]
                         start0, start1 = [], path[0]
                         points = []
                         for point in path[1]:
-                            point = [round(x / rl) * rl for x in point]
+                            point = [round_int(x / rl) * rl for x in point]
                             if not point == start1:
                                 if point == start0:
                                     points = points[:-1]

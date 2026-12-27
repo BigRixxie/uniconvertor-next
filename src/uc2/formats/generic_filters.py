@@ -17,11 +17,13 @@
 
 import errno
 import logging
+import os
 import xml.sax
 from xml.sax import handler
 from xml.sax.xmlreader import InputSource
 
 from uc2 import _, events, msgconst, utils
+from uc2.utils import pyliteral
 from uc2.utils.fsutils import get_fileptr, getsize
 
 LOG = logging.getLogger(__name__)
@@ -38,6 +40,7 @@ class AbstractLoader(object):
     fileptr = None
     position = 0
     file_size = 0
+    encoding = 'utf-8'  # encoding of text formats
 
     def __init__(self):
         pass
@@ -52,7 +55,7 @@ class AbstractLoader(object):
             self.fileptr = get_fileptr(path)
         elif fileptr:
             self.fileptr = fileptr
-            self.fileptr.seek(-1, 1)
+            self.fileptr.seek(0, 2)
             self.file_size = self.fileptr.tell()
             self.fileptr.seek(0)
         else:
@@ -64,8 +67,9 @@ class AbstractLoader(object):
         except Exception:
             LOG.error('Error loading file content')
             raise
+        finally:
+            self.fileptr.close()
 
-        self.fileptr.close()
         self.position = 0
         return self.model
 
@@ -75,8 +79,19 @@ class AbstractLoader(object):
     def do_load(self):
         pass
 
+    def readline(self):
+        return self.fileptr.readline().decode(self.encoding, 'surrogateescape')
+
+    def read_chunk(self, size):
+        """
+        Reads chunk which size is declared inside the file. Corrupted size
+        must not allocate more memory than the file has.
+        """
+        rest = max(0, self.file_size - self.fileptr.tell())
+        return self.fileptr.read(rest if size < 0 else min(size, rest))
+
     def readln(self, strip=True):
-        line = self.fileptr.readline()
+        line = self.readline()
         if strip:
             line = line.strip()
         return line
@@ -110,7 +125,7 @@ class AbstractLoader(object):
 
 class AbstractBinaryLoader(AbstractLoader):
     def readbytes(self, size):
-        return self.fileptr.read(size)
+        return self.read_chunk(size)
 
     def readbyte(self):
         return utils.byte2py_int(self.fileptr.read(1))
@@ -150,22 +165,12 @@ class AbstractXMLLoader(AbstractLoader, handler.ContentHandler):
         self.xml_reader.parse(self.input_source)
 
     def startElement(self, name, attrs):
-        if isinstance(name, unicode):
-            name = name.encode('utf-8')
-            ret = {}
-            for key,value in attrs._attrs.items():
-                ret[key.encode('utf-8')] = attrs[key].encode('utf-8')
-            attrs._attrs = ret
         self.start_element(name, attrs)
 
     def endElement(self, name):
-        if isinstance(name, unicode):
-            name = name.encode('utf-8')
         self.end_element(name)
 
     def characters(self, data):
-        if isinstance(data, unicode):
-            data = data.encode('utf-8')
         self.element_data(data)
 
     def start_element(self, name, attrs): pass
@@ -185,6 +190,7 @@ class AbstractSaver(object):
     fileptr = None
     position = 0
     file_size = 0
+    encoding = 'utf-8'  # encoding of text formats
 
     model = None
 
@@ -203,32 +209,36 @@ class AbstractSaver(object):
             msg = _('There is no file for writting')
             raise IOError(errno.ENODATA, msg, '')
 
-        self.presenter.update()
-        self.saving_msg(.01)
         try:
+            self.presenter.update()
+            self.saving_msg(.01)
             self.do_save()
         except Exception as e:
             LOG.error('Error saving file content %s', e)
+            if path:  # broken output must not look like a result
+                self.fileptr.close()
+                os.remove(path)
             raise
+        finally:
+            self.fileptr.close()
+            self.fileptr = None
         self.saving_msg(.99)
-        self.fileptr.close()
-        self.fileptr = None
 
     def do_save(self):
         pass
 
     def writeln(self, line=''):
-        self.fileptr.write(line + '\n')
+        self.write(line + '\n')
 
     def write(self, data):
+        if isinstance(data, str):
+            data = data.encode(self.encoding, 'surrogateescape')
         self.fileptr.write(data)
 
     def field_to_str(self, val):
-        val_str = val.__str__()
         if isinstance(val, str):
-            val_str = val_str.replace("\n", " ").replace("\r", " ")
-            val_str = "'%s'" % val_str.replace("'", "\\'")
-        return val_str
+            val = val.replace("\n", " ").replace("\r", " ")
+        return pyliteral.dumps(val)
 
     def send_progress_message(self, msg, val):
         events.emit(events.FILTER_INFO, msg, val)

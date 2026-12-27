@@ -34,7 +34,7 @@ class XML_Loader(AbstractXMLLoader):
             self.model = obj
             self.model.id_map = {}
 
-        for item in attrs._attrs.keys():
+        for item in attrs._attrs:
             obj.attrs[item] = attrs._attrs[item].strip()
 
         if 'id' in obj.attrs:
@@ -73,8 +73,8 @@ class XML_Saver(AbstractSaver):
 
     def do_save(self):
         self.indent = 0
-        cfg = self.model.config.encoding
-        self.writeln('<?xml version="1.0" encoding="%s"?>' % cfg)
+        self.encoding = self.model.config.encoding
+        self.writeln('<?xml version="1.0" encoding="%s"?>' % self.encoding)
         appdata = self.presenter.appdata
         name = "Created by %s" % appdata.app_name
         ver = "%s%s" % (appdata.version, appdata.revision)
@@ -106,7 +106,7 @@ class XML_Saver(AbstractSaver):
     def get_obj_attrs(self, obj):
         line = ''
         if not obj.attrs: return line
-        for item in obj.attrs.keys():
+        for item in obj.attrs:
             line += ' %s="%s"' % (item, obj.attrs[item])
         return line
 

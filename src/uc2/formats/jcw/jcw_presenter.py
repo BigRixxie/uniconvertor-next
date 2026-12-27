@@ -66,14 +66,15 @@ class JCW_Presenter(BinaryModelPresenter):
             else:
                 clr = self.cms.get_rgb_color(color)
             if clr[3]:
-                clr[3] = clr[3].encode('iso-8859-1', errors='ignore')
+                clr[3] = clr[3].encode(
+                    'iso-8859-1', errors='ignore').decode('iso-8859-1')
             if not clr[3]:
                 if colorspace == JCW_CMYK:
-                    clr[3] += cms.cmyk_to_hexcolor(color[1])
+                    clr[3] += cms.cmyk_to_hexcolor(clr[1])
                 else:
-                    clr[3] += cms.rgb_to_hexcolor(color[1])
+                    clr[3] += cms.rgb_to_hexcolor(clr[1])
 
-            self.model.childs.append(JCW_Color(colorspace, namesize, color))
+            self.model.childs.append(JCW_Color(colorspace, namesize, clr))
         self.model.update_for_save()
 
     def convert_to_skp(self, skp_doc):

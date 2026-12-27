@@ -37,7 +37,7 @@ class ScribusPalette_Loader(AbstractXMLLoader):
             obj = SPObject()
             obj.tag = name
 
-        for item in attrs._attrs.keys():
+        for item in attrs._attrs:
             obj.__dict__[item] = attrs._attrs[item]
 
         if self.stack:
@@ -56,7 +56,7 @@ class ScribusPalette_Saver(AbstractSaver):
         self.writeln('<?xml version="1.0" encoding="UTF-8"?>')
         if self.model.comments:
             self.writeln('<!--')
-            self.fileptr.write(self.model.comments)
+            self.write(self.model.comments)
             self.writeln('-->')
         self.writeln('<%s Name="%s" >' % (self.model.tag, self.model.Name))
         for item in self.model.childs:

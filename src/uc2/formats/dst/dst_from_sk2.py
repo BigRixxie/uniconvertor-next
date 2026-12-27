@@ -173,10 +173,8 @@ class SK2_to_DST_Translator(object):
     def metadata(self):
         doc_file = self.dst_doc.doc_file
         name = os.path.basename(doc_file).split('.')[0]
-        system_encoding = self.dst_doc.config.system_encoding
-        name = name.decode(system_encoding, 'replace')
         metadata = dict()
-        metadata['LA'] = name.encode('ascii', 'replace')
+        metadata['LA'] = name.encode('ascii', 'replace').decode('ascii')
         metadata['ST'] = int(self.processor.stitch_count)
         metadata['CO'] = int(self.processor.command_color_change)
         metadata['+X'] = int(abs(self.processor.extents_right))
@@ -187,7 +185,7 @@ class SK2_to_DST_Translator(object):
         metadata['AY'] = int(self.processor.y)
         metadata['MX'] = 0
         metadata['MY'] = 0
-        metadata['PD'] = b'******'
+        metadata['PD'] = '******'
         return metadata
 
     def translate_page(self, page):
