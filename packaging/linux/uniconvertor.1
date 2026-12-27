@@ -1,0 +1,20 @@
+.TH UNICONVERTOR 1 "" "UniConvertor Next @VERSION@" "User Commands"
+.SH NAME
+uniconvertor, uc2 \- convert vector graphics files
+.SH SYNOPSIS
+.B uniconvertor
+[\fIOPTIONS\fR] \fIINPUT_FILE\fR \fIOUTPUT_FILE\fR
+.br
+.B uniconvertor
+[\fIOPTIONS\fR] \fIFILE\fR... \fIOUTPUT_DIRECTORY\fR
+.SH DESCRIPTION
+Converts between vector graphics formats, for example SVG to PDF. The input
+format is detected by the content, the output format by the extension.
+Run \fBuniconvertor \-\-help\fR for the list of formats and options, or read
+\fI/usr/share/doc/uniconvertor\-next/CLI.md\fR.
+.SH EXIT STATUS
+0 if every file is converted, 1 otherwise.
+.SH FILES
+\fI~/.config/uc2\fR \- preferences and the log
+.SH EXAMPLE
+uniconvertor drawing.svg drawing.pdf

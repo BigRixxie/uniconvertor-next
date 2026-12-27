@@ -35,7 +35,7 @@ is supported.
 | Format | Import | Export |
 | --- | --- | --- |
 | PNG | Verified | Verified |
-| TIFF | Verified: bilevel, gray, palette, RGB, RGBA, CMYK, CMYK with alpha | Not supported |
+| TIFF | Verified: bilevel, gray, palette, RGB, RGBA, CMYK, CMYK with alpha. Lab is refused | Not supported |
 | JPEG, JPEG 2000, GIF, BMP, PCX, PPM, XBM, WEBP | Limited: a small picture is imported and its colors are checked | Not supported |
 | XPM, PSD, XCF | Untested | Not supported |
 

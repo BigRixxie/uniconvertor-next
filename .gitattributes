@@ -1,2 +1,3 @@
 # Files are compared byte by byte
 tests/data/** -text
+*.sh text eol=lf
