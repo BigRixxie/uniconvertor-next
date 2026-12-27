@@ -1,10 +1,12 @@
 import os
+import shutil
 import subprocess
 import sys
 
 import pytest
 
 from conftest import DATA
+from uc2 import uc2conf
 
 REFERENCE = os.path.join(DATA, 'reference')
 EXTENSIONS = ['svg', 'sk2', 'sk1', 'sk', 'fig', 'cmx', 'cgm', 'dst', 'plt',
@@ -140,3 +142,15 @@ def test_first_start_in_parallel(tmp_path):
     for process in processes:
         process.communicate(timeout=60)
     assert [process.returncode for process in processes] == [0] * 6
+
+
+def test_profile_is_used_by_another_process(tmp_path, monkeypatch):
+    # Windows does not replace a file which another process reads
+    def replace(source, target):
+        shutil.copy(source, target)
+        raise PermissionError(5, 'Access is denied', target)
+
+    monkeypatch.setattr(os, 'replace', replace)
+    uc2conf.UCData(None, str(tmp_path))
+    names = os.listdir(tmp_path / '.config' / 'uc2' / 'profiles')
+    assert names and all(name.endswith('.icm') for name in names)

@@ -69,7 +69,13 @@ class UCData:
                 path = fsutils.upath(path)
                 temp_path = '%s.%d' % (path, os.getpid())
                 libcms.cms_save_default_profile(temp_path, item)
-                os.replace(temp_path, path)
+                try:
+                    os.replace(temp_path, path)
+                except PermissionError:
+                    # Windows: another process has made the file and reads it
+                    os.remove(temp_path)
+                    if not os.path.exists(path):
+                        raise
 
 
 class UCConfig(SerializedConfig):

@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.1.0a2 (not released)
+
+### Fixed
+
+- Windows: a conversion could fail if several were started at once on the very
+  first use of the program.
+
 ## 2.1.0a1
 
 The first version of UniConvertor Next, an independent Python 3 port of
