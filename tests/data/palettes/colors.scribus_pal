@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+Palette source: unit test
+first line
+-->
+<SCRIBUSCOLORS Name="Plain test" >
+	<COLOR RGB="#ff3366" NAME="Red" />
+	<COLOR CMYK="#1a334d66" NAME="cmyk one" />
+	<COLOR RGB="#bcbcbc" NAME="grey" />
+</SCRIBUSCOLORS>

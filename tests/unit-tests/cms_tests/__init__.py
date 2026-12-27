@@ -18,7 +18,8 @@
 import unittest, os
 from PIL import Image
 
-from uc2 import uc2const
+from io import BytesIO
+from uc2 import cms, uc2const
 from uc2.cms import libcms
 
 _pkgdir = __path__[0]
@@ -277,8 +278,8 @@ class TestCmsFunctions(unittest.TestCase):
 	#---Color transformation related tests
 
 	def test17_do_transform_with_null_input(self):
-		rgb = libcms.COLORB()
-		cmyk = libcms.COLORB()
+		rgb = cms.colorb()
+		cmyk = cms.colorb()
 		libcms.cms_do_transform(self.transform, rgb, cmyk)
 		self.assertNotEqual(0, cmyk[0])
 		self.assertNotEqual(0, cmyk[1])
@@ -286,8 +287,8 @@ class TestCmsFunctions(unittest.TestCase):
 		self.assertNotEqual(0, cmyk[3])
 
 	def test18_do_transform_with_maximum_allowed_input(self):
-		rgb = libcms.COLORB()
-		cmyk = libcms.COLORB()
+		rgb = cms.colorb()
+		cmyk = cms.colorb()
 		rgb[0] = 255
 		rgb[1] = 255
 		rgb[2] = 255
@@ -298,8 +299,8 @@ class TestCmsFunctions(unittest.TestCase):
 		self.assertEqual(0, cmyk[3])
 
 	def test19_do_transform_with_intermediate_input(self):
-		rgb = libcms.COLORB()
-		cmyk = libcms.COLORB()
+		rgb = cms.colorb()
+		cmyk = cms.colorb()
 		rgb[0] = 100
 		rgb[1] = 190
 		rgb[2] = 150
@@ -310,8 +311,8 @@ class TestCmsFunctions(unittest.TestCase):
 		self.assertNotEqual(0, cmyk[3])
 
 	def test20_do_transform_with_incorrect_color_values(self):
-		rgb = libcms.COLORB()
-		cmyk = libcms.COLORB()
+		rgb = cms.colorb()
+		cmyk = cms.colorb()
 		rgb[0] = 455
 		rgb[1] = 255
 		rgb[2] = 255
@@ -322,7 +323,7 @@ class TestCmsFunctions(unittest.TestCase):
 
 
 	def test21_do_transform_with_incorrect_input_buffer(self):
-		cmyk = libcms.COLORB()
+		cmyk = cms.colorb()
 		rgb = 255
 		try:
 			libcms.cms_do_transform(self.transform, rgb, cmyk)
@@ -331,7 +332,7 @@ class TestCmsFunctions(unittest.TestCase):
 		self.fail()
 
 	def test22_do_transform_with_incorrect_output_buffer(self):
-		rgb = libcms.COLORB()
+		rgb = cms.colorb()
 		rgb[0] = 255
 		rgb[1] = 255
 		rgb[2] = 255
@@ -344,22 +345,28 @@ class TestCmsFunctions(unittest.TestCase):
 
 	#---Pixmap related tests
 
+	def transform_floats(self, *rgb):
+		cmyk = cms.colorb()
+		libcms.cms_do_transform(self.transform,
+							cms.colorb([uc2const.COLOR_RGB, rgb]), cmyk)
+		return cmyk
+
 	def test23_do_transform2_with_null_input(self):
-		cmyk = libcms.cms_do_transform2(self.transform, 0, 0, 0)
+		cmyk = self.transform_floats(0, 0, 0)
 		self.assertNotEqual(0, cmyk[0])
 		self.assertNotEqual(0, cmyk[1])
 		self.assertNotEqual(0, cmyk[2])
 		self.assertNotEqual(0, cmyk[3])
 
 	def test24_do_transform2_with_maximal_allowed_input(self):
-		cmyk = libcms.cms_do_transform2(self.transform, 1, 1, 1)
+		cmyk = self.transform_floats(1, 1, 1)
 		self.assertEqual(0, cmyk[0])
 		self.assertEqual(0, cmyk[1])
 		self.assertEqual(0, cmyk[2])
 		self.assertEqual(0, cmyk[3])
 
 	def test25_do_transform2_with_intermediate_input(self):
-		cmyk = libcms.cms_do_transform2(self.transform, .392, .745, .588)
+		cmyk = self.transform_floats(.392, .745, .588)
 		self.assertNotEqual(0, cmyk[0])
 		self.assertNotEqual(0, cmyk[1])
 		self.assertNotEqual(0, cmyk[2])
@@ -440,7 +447,11 @@ class TestCmsFunctions(unittest.TestCase):
 
 	#---Embedded profile related tests
 	def test33_get_embedded_profile(self):
-		img = Image
+		with open(get_filepath('sRGB.icm'), 'rb') as fileptr:
+			icc = fileptr.read()
+		stream = BytesIO()
+		Image.open(get_filepath('color100x100.png')).save(stream, 'PNG', icc_profile=icc)
+		img = Image.open(stream)
 		profile = img.info.get('icc_profile')
 		try:
 			custom_profile = libcms.cms_open_profile_from_string(profile)
@@ -449,6 +460,7 @@ class TestCmsFunctions(unittest.TestCase):
 							uc2const.INTENT_PERCEPTUAL, uc2const.cmsFLAGS_NOTPRECALC)
 			img2 = libcms.cms_do_bitmap_transform(transform,
 										img, uc2const.TYPE_RGB_8, uc2const.TYPE_RGB_8)
+			self.assertEqual(img.size, img2.size)
 		except libcms.CmsError:
 			self.fail()
 

@@ -1,0 +1,10 @@
+##sK1 palette
+palette()
+set_name('Plain test')
+set_source('unit test')
+add_comments('first line')
+set_columns(4)
+color(['RGB', [1.0, 0.2, 0.4], 1.0, 'Red', ''])
+color(['CMYK', [0.1, 0.2, 0.3, 0.4], 1.0, 'cmyk one', ''])
+color(['Grayscale', [0.5], 1.0, 'grey', ''])
+palette_end()

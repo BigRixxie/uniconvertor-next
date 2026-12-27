@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="400" height="200" viewBox="0 0 400 200">
+  <g id="Zażółć gęślą" >
+    <text x="20" y="40" font-family="DejaVu Sans" font-size="24" fill="#003366">Hello Fox</text>
+    <text x="20" y="90" font-family="DejaVu Sans" font-size="24" font-weight="bold" fill="#990000">Zażółć gęślą jaźń</text>
+    <text x="380" y="140" font-family="DejaVu Serif" font-size="18" text-anchor="end">Привет, мир</text>
+    <text x="20" y="180" font-family="DejaVu Sans" font-size="18">a &lt; b &amp; "c"</text>
+  </g>
+</svg>

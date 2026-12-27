@@ -25,9 +25,10 @@ MODES = ["1", "L", "P", "RGB", "RGBA", "CMYK", "YCbCr", "I", "F"]
 
 FILES = ['type_bilevel.tif', 'type_cmyk.tif',
 	'type_grayscale.tif', 'type_palette.tif',
-	'type_truecolor.tif', 'type_truecolormatte.tif']
+	'type_truecolor.tif', 'type_truecolormatte.tif',
+	'type_palettematte.tif']
 
-FILES2 = ['type_cmyka.tif', 'type_palettematte.tif', 'type_lab.tif', ]
+FILES2 = ['type_cmyka.tif', 'type_lab.tif', ]
 
 class TestImageFunctions(unittest.TestCase):
 
@@ -45,9 +46,9 @@ class TestImageFunctions(unittest.TestCase):
 	def test01_create_new_image(self):
 		for mode in MODES:
 			image = Image.new(mode, (100, 100))
-			self.assertNotEquals(None, image)
+			self.assertNotEqual(None, image)
 			self.images.append(image)
-		self.assertNotEquals(0, len(self.images))
+		self.assertNotEqual(0, len(self.images))
 
 	def test02_save_new_image(self):
 		if os.path.lexists(self.save_dir): shutil.rmtree(self.save_dir)
@@ -62,7 +63,7 @@ class TestImageFunctions(unittest.TestCase):
 				result = True
 			except:
 				result = False
-			self.assertNotEquals(False, result)
+			self.assertNotEqual(False, result)
 		self.images = []
 		shutil.rmtree(self.save_dir)
 
@@ -75,7 +76,7 @@ class TestImageFunctions(unittest.TestCase):
 				result = True
 			except:
 				result = False
-			self.assertNotEquals(False, result)
+			self.assertNotEqual(False, result)
 
 	def test04_load_unsupported_images(self):
 		for name in FILES2:
@@ -86,4 +87,4 @@ class TestImageFunctions(unittest.TestCase):
 				result = True
 			except:
 				result = False
-			self.assertNotEquals(True, result)
+			self.assertNotEqual(True, result)

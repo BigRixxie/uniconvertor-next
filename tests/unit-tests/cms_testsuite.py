@@ -20,7 +20,7 @@ import cms_tests
 
 def get_suite():
 	suite = unittest.TestSuite()
-	suite.addTest(unittest.makeSuite(cms_tests.TestCmsFunctions))
+	suite.addTest(unittest.defaultTestLoader.loadTestsFromTestCase(cms_tests.TestCmsFunctions))
 	return suite
 
 

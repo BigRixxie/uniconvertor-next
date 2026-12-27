@@ -20,7 +20,7 @@ import _libimg_tests
 
 def get_suite():
 	suite = unittest.TestSuite()
-	suite.addTest(unittest.makeSuite(_libimg_tests.TestCoreLibImgFunctions))
+	suite.addTest(unittest.defaultTestLoader.loadTestsFromTestCase(_libimg_tests.TestCoreLibImgFunctions))
 	return suite
 
 

@@ -17,7 +17,6 @@
 
 import unittest, os
 from uc2.libimg import _libimg
-from cStringIO import StringIO
 
 _pkgdir = __path__[0]
 
@@ -109,7 +108,7 @@ class TestCoreLibImgFunctions(unittest.TestCase):
 		result = _libimg.load_image_blob(wand, blob)
 		self.assertEqual(1, result)
 		blob=_libimg.get_image_blob(wand)
-		self.assertEqual(False, blob=='')
+		self.assertEqual(False, blob==b'')
 
 
 

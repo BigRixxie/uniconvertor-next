@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Created by UniConvertor 2.0rc5 (https://sk1project.net/) -->
+<!--
+Palette source: unit test
+first line
+
+-->
+<palette guid="36607548-0224-11f2-b926-c6b787db43e5" name="Plain test">
+	<colorspaces />
+	<colors>
+		<page>
+			<color cs="RGB" tints="1.0,0.2,0.4" name="Red" />
+			<color cs="CMYK" tints="0.1,0.2,0.3,0.4" name="cmyk one" />
+			<color cs="Gray" tints="0.5" name="grey" />
+		</page>
+	</colors>
+	<localization />
+</palette>
