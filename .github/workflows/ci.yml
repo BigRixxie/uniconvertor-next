@@ -1,0 +1,48 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: System libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends pkg-config \
+            libcairo2-dev libpango1.0-dev liblcms2-dev libmagickwand-dev \
+            fonts-dejavu-core
+      - name: Build wheel
+        run: |
+          python -m pip install build
+          python -m build
+      # tests run with the installed package, not with the source tree
+      - name: Install wheel
+        run: python -m pip install "$(ls dist/*.whl)[test]"
+      - name: Tests
+        run: python -m pytest -n auto
+      - name: Command line
+        run: |
+          uniconvertor --parts
+          uniconvertor tests/data/shapes.svg shapes.pdf
+          uniconvertor tests/data/shapes.svg shapes.fig
+          head -c 5 shapes.pdf | grep -q '%PDF-'
+          head -c 8 shapes.fig | grep -q '#FIG 3.2'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist-python${{ matrix.python }}
+          path: dist/*
