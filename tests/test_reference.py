@@ -6,8 +6,10 @@ import pytest
 
 from compare import assert_same
 from conftest import DATA
+from uc2 import libpango
 
 REFERENCE = os.path.join(DATA, 'reference')
+PANGO = tuple(int(item) for item in libpango.get_version().split('.')[:2])
 
 
 def names(*path):
@@ -29,14 +31,14 @@ def test_export(convert, tmp_path, name):
     # glyph outlines slightly depend on FreeType and Pango versions
     # On Windows glyphs are drawn 10 times larger and scaled down, so the
     # outlines are not rounded in the same way. The same scaling on Linux
-    # moves them by 0.94 points.
-    is_scaled = base == 'text' and os.name == 'nt'
+    # moves them by 0.94 points. Pango 1.57 moves them by 0.3 points.
+    other_glyphs = base == 'text' and (os.name == 'nt' or PANGO >= (1, 57))
     if base == 'text' and ext in ('cmx', 'dst', 'png') or \
-            is_scaled and ext in ('cgm', 'plt'):
+            other_glyphs and ext in ('cgm', 'plt'):
         assert abs(len(result) / len(read(name)) - 1) < 0.1
         return
     assert_same(ext, read(name), result, 2e-2 if base == 'text' else 1e-4,
-                1.5 if is_scaled else 0.0)
+                1.5 if other_glyphs else 0.0)
 
 
 @pytest.mark.parametrize('name', names('import', '*.svg'))
