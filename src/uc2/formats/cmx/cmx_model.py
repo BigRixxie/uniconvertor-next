@@ -181,8 +181,8 @@ class CmxCont(CmxRiffElement):
         if self.data['byte_order'] == cmx_const.CONT_BYTE_ORDER_BE:
             self.config.rifx = True
         self.data['coord_size'] = self.chunk[60:62]
-        if self.data['coord_size'] == cmx_const.CONT_COORDSIZE_16BIT:
-            self.config.v16bit = True
+        self.config.v16bit = \
+            self.data['coord_size'] == cmx_const.CONT_COORDSIZE_16BIT
         self.data['major'] = self.chunk[62:66]
         self.config.v1 = self.data['major'].startswith(b'\x31')
         self.data['minor'] = self.chunk[66:70]

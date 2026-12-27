@@ -71,6 +71,8 @@ class CMX_to_SK2_Translator(object):
         self.trafo = sk2const.NORMAL_TRAFO
 
         self.set_cmx_const()
+        if not self.v1 or not self.cmx_cfg.v16bit:
+            raise ValueError('32-bit CMX is not supported')
         self.translate_doc()
         self.sk2_doc.update()
 
