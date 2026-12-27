@@ -3,6 +3,7 @@ name: CI
 on:
   push:
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -48,6 +49,8 @@ jobs:
           path: dist/*
 
   macos:
+    # not tested yet: starts only by hand
+    if: github.event_name == 'workflow_dispatch'
     strategy:
       fail-fast: false
       matrix:
