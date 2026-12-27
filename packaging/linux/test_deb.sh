@@ -11,8 +11,9 @@ test "$(command -v uniconvertor)" = /usr/bin/uniconvertor
 useradd -m tester
 su tester -c 'cd && uniconvertor --parts >/dev/null'
 python3 "$repo/packaging/check_app.py" /usr/bin/uniconvertor
-man_page=/usr/share/man/man1/uniconvertor.1.gz
-dpkg -L uniconvertor-next | grep -qx "$man_page"
+files=$(dpkg -L uniconvertor-next | grep -E 'uc2|uniconvertor')
+grep -qx /usr/share/man/man1/uniconvertor.1.gz <<<"$files"
+grep -qx /usr/bin/uniconvertor <<<"$files"
 
 # all tests with the installed package
 apt-get -qq install -y python3-pytest python3-pytest-xdist fonts-dejavu-core >/dev/null
@@ -20,10 +21,8 @@ work=$(mktemp -d)
 cp -r "$repo/tests" "$repo/pyproject.toml" "$work"
 (cd "$work" && python3 -m pytest -q -n 4 -p no:cacheprovider)
 
-files=$(dpkg -L uniconvertor-next | grep uc2)
 apt-get -qq purge -y uniconvertor-next >/dev/null
-! command -v uniconvertor
 for path in $files; do
-    [ ! -e "$path" ] || { echo "left after removal: $path"; exit 1; }
+    if [ -e "$path" ] || [ -L "$path" ]; then echo "left after removal: $path"; exit 1; fi
 done
 echo "Installed, tested and removed"
