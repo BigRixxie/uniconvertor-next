@@ -23,7 +23,7 @@ Files are on the [Releases](https://github.com/BigRixxie/uniconvertor-next/relea
 page. If it is empty, nothing is published yet:
 [build from source](#build-from-source).
 
-### Windows 10 and 11, 64 bit
+### Windows, 64 bit
 
 1. Download `uniconvertor-next-…-windows-x64-setup.exe` and run it. Python and
    administrator rights are not needed.
@@ -94,7 +94,7 @@ All options are described in [docs/CLI.md](docs/CLI.md).
 | System | State |
 | --- | --- |
 | Ubuntu 24.04, 26.04, Debian 13, amd64 | Package is installed, tested and removed in clean containers |
-| Windows, 64 bit | Installer is tested on a clean Windows Server 2025 of GitHub, not on a Windows 10 or 11 computer. Outlines of letters can differ from Linux by about a point |
+| Windows, 64 bit | Installer is tested on a clean Windows Server 2025 of GitHub, the portable version also on one Windows 11 computer. Windows 10 is not tested. Outlines of letters can differ from Linux by about a point |
 | Other Linux, ARM | Not tested, build from source |
 | macOS | Not tested, no package |
 

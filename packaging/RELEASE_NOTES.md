@@ -9,7 +9,7 @@ Novikov and the sK1 Project, not made or supported by them.
 
 | System | File |
 | --- | --- |
-| Windows 10 and 11, 64 bit | `…-windows-x64-setup.exe` |
+| Windows, 64 bit | `…-windows-x64-setup.exe` |
 | Windows, without installation | `…-windows-x64-portable.zip` |
 | Ubuntu 24.04 | `…-ubuntu24.04-amd64.deb` |
 | Ubuntu 26.04 | `…-ubuntu26.04-amd64.deb` |
@@ -35,7 +35,8 @@ Linux: `sudo apt install ./FILE.deb`. Then: `uniconvertor drawing.svg drawing.pd
 - PDF, AI, EPS and EMF cannot be read. 32-bit CMX is refused.
 - XPM, PSD and XCF are not tested with real files.
 - The Windows installer is not signed, so Windows shows a warning. It is tested
-  on Windows Server 2025, not on a Windows 10 or 11 computer.
+  on Windows Server 2025, the portable version also on one Windows 11 computer.
+  Windows 10 is not tested.
 - macOS is not tested and has no package.
 
 All formats: [FORMATS.md](https://github.com/BigRixxie/uniconvertor-next/blob/v2.1.0a1/docs/FORMATS.md).
