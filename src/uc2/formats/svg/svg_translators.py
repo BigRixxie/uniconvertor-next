@@ -1385,7 +1385,8 @@ class SK2_to_SVG_Translator(object):
     def translate_gradient(self, gradient, obj):
         grad_id = 'grad' + str(self.defs_count + 1)
         self.defs_count += 1
-        trafo = libgeom.multiply_trafo(obj.fill_trafo, self.trafo)
+        trafo = libgeom.multiply_trafo(
+            obj.fill_trafo or sk2const.NORMAL_TRAFO, self.trafo)
         vector = libgeom.apply_trafo_to_points(gradient[1], trafo)
         spread = 'pad'
         if len(gradient) > 3:

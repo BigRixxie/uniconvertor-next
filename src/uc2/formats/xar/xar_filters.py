@@ -50,7 +50,8 @@ class XARLoader(AbstractLoader):
                 stream.close()
                 stream = raw_stream
 
-            record_data = stream.read(record_size) if record_size else b''
+            read = self.read_chunk if stream is raw_stream else stream.read
+            record_data = read(record_size) if record_size else b''
             chunk = record_header + record_data
             rec = xar_model.XARRecord(record_tag, record_idx, chunk)
 

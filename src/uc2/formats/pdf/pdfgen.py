@@ -322,8 +322,8 @@ class PDFGenerator(object):
             self.canvas.setFillColor(self.get_pdfcolor(fill_style[2]))
             self.canvas.drawPath(pdfpath, 0, 1)
         elif fill_style[1] == sk2const.FILL_GRADIENT:
-            gradient = fill_style[2]
-            stops = gradient[2]
+            gradient = [] + fill_style[2]
+            stops = gradient[2] = self.unify_stops(gradient[2])
             transparency = False
             for stop in stops:
                 if stop[1][2] < 1.0:
@@ -337,6 +337,18 @@ class PDFGenerator(object):
         elif fill_style[1] == sk2const.FILL_PATTERN:
             pattern = fill_style[2]
             self.fill_pattern(obj, pdfpath, fill_trafo, pattern)
+
+    def unify_stops(self, stops):
+        """
+        PDF gradient has a single color space
+        """
+        spaces = {color[0] for _offset, color in stops}
+        if len(spaces) < 2:
+            return stops
+        convert = self.cms.get_cmyk_color
+        if uc2const.COLOR_RGB in spaces:
+            convert = self.cms.get_rgb_color
+        return [[offset, convert(color)] for offset, color in stops]
 
     def fill_gradient(self, pdfpath, fill_trafo, gradient):
         self.canvas.saveState()
