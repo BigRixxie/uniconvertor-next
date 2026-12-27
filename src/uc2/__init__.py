@@ -16,7 +16,6 @@
 #  along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 import os
-import sys
 
 from uc2.utils import translator
 
@@ -29,11 +28,9 @@ _ = translator.MsgTranslator()
 def uc2_init():
     """UniConvertor initializing routine."""
 
-    _pkgdir = __path__[0].decode(sys.getfilesystemencoding()).encode('utf-8')
+    from .application import UCApplication
 
-    from application import UCApplication
-
-    app = UCApplication(_pkgdir)
+    app = UCApplication(__path__[0])
     return app
 
 

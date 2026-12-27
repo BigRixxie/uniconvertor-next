@@ -21,7 +21,7 @@ from xml.sax import handler
 from xml.sax.saxutils import XMLGenerator
 from xml.sax.xmlreader import InputSource
 
-from uc2.utils import fsutils
+from uc2.utils import fsutils, pyliteral
 
 LOG = logging.getLogger(__name__)
 
@@ -56,7 +56,7 @@ class XmlConfigParser(object):
 
     def update(self, cnf=None):
         cnf = cnf or {}
-        for key in cnf.keys():
+        for key in cnf:
             setattr(self, key, cnf[key])
 
     def load(self, filename=None):
@@ -95,8 +95,7 @@ class XmlConfigParser(object):
         writer = XMLGenerator(out=fileobj, encoding=encoding)
         writer.startDocument()
         defaults = XmlConfigParser.__dict__
-        items = self.__dict__.items()
-        items.sort()
+        items = sorted(self.__dict__.items(), key=lambda item: item[0])
         writer.startElement('preferences', {})
         writer.characters('\n')
         for key, value in items:
@@ -135,10 +134,7 @@ class XMLPrefReader(handler.ContentHandler):
     def endElement(self, name):
         if name != 'preferences':
             try:
-                line = 'self.value=' + self.value
-                code = compile(line, '<string>', 'exec')
-                exec code
-                self.pref.__dict__[self.key] = self.value
+                self.pref.__dict__[self.key] = pyliteral.loads(self.value)
             except Exception as e:
                 LOG.error('Error in "%s" %s', self.value, e)
 

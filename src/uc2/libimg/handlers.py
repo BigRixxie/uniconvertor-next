@@ -18,7 +18,7 @@
 import logging
 import os
 from base64 import b64decode, b64encode
-from cStringIO import StringIO
+from io import BytesIO
 from copy import deepcopy
 
 from PIL import Image, ImageOps
@@ -67,24 +67,24 @@ class ImageHandler(object):
     def _image2str(self, image):
         if not image:
             return None
-        fobj = StringIO()
+        fobj = BytesIO()
         image.save(fobj, format=self._get_saver_fmt(image))
         return fobj.getvalue()
 
     def _str2image(self, image_str=None):
         if not image_str:
             return None
-        image = Image.open(StringIO(image_str))
+        image = Image.open(BytesIO(image_str))
         image.load()
         return image
 
     def get_bitmap_b64str(self):
         bitmap_str = self._image2str(self.bitmap)
-        return b64encode(bitmap_str) if bitmap_str else None
+        return b64encode(bitmap_str).decode('ascii') if bitmap_str else None
 
     def get_alpha_b64str(self):
         alpha_str = self._image2str(self.alpha)
-        return b64encode(alpha_str) if alpha_str else None
+        return b64encode(alpha_str).decode('ascii') if alpha_str else None
 
     def set_images(self, bitmap=None, alpha=None):
         self.bitmap = bitmap if bitmap else self.bitmap
@@ -174,7 +174,7 @@ class ImageHandler(object):
         self.load_from_fileptr(cms, fsutils.get_fileptr(filepath))
 
     def load_from_b64str(self, cms, b64str):
-        self.load_from_fileptr(cms, StringIO(b64decode(b64str)))
+        self.load_from_fileptr(cms, BytesIO(b64decode(b64str)))
 
     def extract_bitmap(self, filepath):
         ext = '.tiff' if self.bitmap.mode == uc2const.IMAGE_CMYK else '.png'

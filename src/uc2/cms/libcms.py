@@ -20,7 +20,7 @@
 import os
 from PIL import Image
 
-import _cms
+from . import _cms
 
 from uc2 import uc2const
 
@@ -69,7 +69,9 @@ def cms_open_profile_from_file(profile_path):
     if not os.path.isfile(profile_path):
         raise CmsError('Invalid profile path provided: %s' % profile_path)
 
-    result = _cms.openProfile(profile_path)
+    # lcms cannot open non-ASCII paths on all platforms, so Python does it
+    with open(profile_path, 'rb') as fileptr:
+        result = _cms.openProfileFromString(fileptr.read())
 
     if result is None:
         msg = 'It seems provided profile is invalid'
@@ -109,7 +111,7 @@ def cms_create_srgb_profile():
 
     :return: handle to lcms built-in sRGB profile
     """
-    import srgb_profile_rc
+    from . import srgb_profile_rc
     profile = srgb_profile_rc.get_resource(True)
     return cms_open_profile_from_file(profile.name)
 
@@ -119,7 +121,7 @@ def get_srgb_profile_resource():
 
     :return: path to sRGB profile
     """
-    import srgb_profile_rc
+    from . import srgb_profile_rc
     return srgb_profile_rc.get_resource(True)
 
 
@@ -128,7 +130,7 @@ def save_srgb_profile(path):
 
     :param path: sRGB profile path as a string
     """
-    import srgb_profile_rc
+    from . import srgb_profile_rc
     srgb_profile_rc.save_resource(path)
 
 
@@ -142,7 +144,7 @@ def cms_create_cmyk_profile():
 
     :return: handle to lcms built-in CMYK profile
     """
-    import cmyk_profile_rc
+    from . import cmyk_profile_rc
     profile = cmyk_profile_rc.get_resource(True)
     return cms_open_profile_from_file(profile.name)
 
@@ -152,7 +154,7 @@ def get_cmyk_profile_resource():
 
     :return: path to built-in CMYK profile
     """
-    import cmyk_profile_rc
+    from . import cmyk_profile_rc
     return cmyk_profile_rc.get_resource(True)
 
 
@@ -161,7 +163,7 @@ def save_cmyk_profile(path):
 
     :param path: CMYK profile path as a string
     """
-    import cmyk_profile_rc
+    from . import cmyk_profile_rc
     cmyk_profile_rc.save_resource(path)
 
 
@@ -177,7 +179,7 @@ def cms_create_display_profile():
 
     :return: handle to lcms built-in display profile
     """
-    import display_profile_rc
+    from . import display_profile_rc
     profile = display_profile_rc.get_resource(True)
     return cms_open_profile_from_file(profile.name)
 
@@ -187,7 +189,7 @@ def get_display_profile_resource():
 
     :return: path to built-in display profile
     """
-    import display_profile_rc
+    from . import display_profile_rc
     return display_profile_rc.get_resource(True)
 
 
@@ -196,7 +198,7 @@ def save_display_profile(path):
 
     :param path: display profile path as a string
     """
-    import display_profile_rc
+    from . import display_profile_rc
     display_profile_rc.save_resource(path)
 
 
@@ -210,7 +212,7 @@ def cms_create_lab_profile():
 
     :return: handle to lcms built-in display profile
     """
-    import lab_profile_rc
+    from . import lab_profile_rc
     profile = lab_profile_rc.get_resource(True)
     return cms_open_profile_from_file(profile.name)
 
@@ -220,7 +222,7 @@ def get_lab_profile_resource():
 
     :return: path to built-in Lab profile
     """
-    import lab_profile_rc
+    from . import lab_profile_rc
     return lab_profile_rc.get_resource(True)
 
 
@@ -229,7 +231,7 @@ def save_lab_profile(path):
 
     :param path: Lab profile path as a string
     """
-    import lab_profile_rc
+    from . import lab_profile_rc
     lab_profile_rc.save_resource(path)
 
 
@@ -243,7 +245,7 @@ def cms_create_gray_profile():
 
     :return: handle to lcms built-in Gray profile
     """
-    import gray_profile_rc
+    from . import gray_profile_rc
     profile = gray_profile_rc.get_resource(True)
     return cms_open_profile_from_file(profile.name)
 
@@ -253,7 +255,7 @@ def get_gray_profile_resource():
 
     :return: path to built-in Gray profile
     """
-    import gray_profile_rc
+    from . import gray_profile_rc
     return gray_profile_rc.get_resource(True)
 
 
@@ -262,7 +264,7 @@ def save_gray_profile(path):
 
     :param path: Gray profile path as a string
     """
-    import gray_profile_rc
+    from . import gray_profile_rc
     gray_profile_rc.save_resource(path)
 
 
@@ -413,6 +415,10 @@ def cms_do_transform(transform, inbuff, outbuff):
         raise CmsError(msg)
 
 
+# lcms transforms use 4 bytes per pixel for RGB
+RAW_MODES = {uc2const.IMAGE_RGB: 'RGBX'}
+
+
 def cms_do_bitmap_transform(transform, image, in_mode, out_mode):
     """Provides PIL images support for color management.
     Currently supports L, RGB, CMYK and LAB modes only.
@@ -435,12 +441,10 @@ def cms_do_bitmap_transform(transform, image, in_mode, out_mode):
         raise CmsError('unsupported out_mode type: %s' % out_mode)
 
     w, h = image.size
-    image.load()
-    new_image = Image.new(out_mode, (w, h))
-
-    _cms.transformBitmap(transform, image.im, new_image.im, w, h)
-
-    return new_image
+    pixels = _cms.transformBitmap(
+        transform, image.tobytes('raw', RAW_MODES.get(in_mode, in_mode)), w * h)
+    return Image.frombytes(out_mode, (w, h), pixels, 'raw',
+                           RAW_MODES.get(out_mode, out_mode))
 
 
 def cms_get_profile_name(profile):
@@ -449,7 +453,7 @@ def cms_get_profile_name(profile):
     :param profile: valid lcms profile handle
     :return: profile name string
     """
-    return _cms.getProfileName(profile).strip().decode('cp1252').encode('utf-8')
+    return _cms.getProfileName(profile).strip()
 
 
 def cms_get_profile_info(profile):
@@ -458,7 +462,7 @@ def cms_get_profile_info(profile):
     :param profile: valid lcms profile handle
     :return: profile description info string
     """
-    return _cms.getProfileInfo(profile).strip().decode('cp1252').encode('utf-8')
+    return _cms.getProfileInfo(profile).strip()
 
 
 def cms_get_profile_copyright(profile):
@@ -467,4 +471,4 @@ def cms_get_profile_copyright(profile):
     :param profile: valid lcms profile handle
     :return: profile copyright info string
     """
-    return _cms.getProfileInfoCopyright(profile).strip().decode('cp1252').encode('utf-8')
+    return _cms.getProfileInfoCopyright(profile).strip()

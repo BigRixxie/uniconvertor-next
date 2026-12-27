@@ -57,7 +57,7 @@ def to_bool(val):
 def show_config():
     config = uc2.config
     echo()
-    echo('UniConvertor 2.0 preferences:\n')
+    echo('UniConvertor Next preferences:\n')
     echo('  --log_level=%s' % config.log_level)
     echo()
     echo('  --cms_use=%s' % to_bool(config.cms_use))
@@ -79,7 +79,7 @@ def change_config(options):
     if len(options) < 2:
         echo('Please provide configuration values to change.')
         return
-    for key, value in options.items():
+    for key, value in list(options.items()):
         if key in BOOL_ATTRS:
             config.__dict__[key] = bool(value)
         elif key == 'log_level':

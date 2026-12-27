@@ -26,7 +26,8 @@ def generate_base64_id():
     Generates bas64 encoded id based on UNIX time
     """
     time.sleep(0.001)
-    return base64.b64encode(str(int(time.time() * 100000)))
+    return base64.b64encode(
+        str(int(time.time() * 100000)).encode('ascii')).decode('ascii')
 
 
 def generate_id():
@@ -43,11 +44,20 @@ def generate_guid():
     return str(uuid.uuid1())
 
 
+def round_int(val):
+    """
+    Rounds half away from zero. Built-in round() rounds half to even in
+    Python 3, which shifts colors and coordinates by one unit.
+    """
+    ret = int(abs(val) + 0.5)
+    return -ret if val < 0 else ret
+
+
 def byte2py_int(data):
     """
-    Converts byte to Python int value.
+    Converts byte to Python int value. Indexing bytes already gives int.
     """
-    return struct.unpack('B', data)[0]
+    return data if isinstance(data, int) else struct.unpack('B', data)[0]
 
 
 def py_int2byte(val):
@@ -163,18 +173,14 @@ def latin1_bytes_2str(data):
     """
     Converts Latin1 bytes to Python string value.
     """
-    length = len(data)
-    return unicode(struct.unpack(str(length) + 's', data)[0], 'latin1'). \
-        encode('utf-8')
+    return data.decode('latin1')
 
 
 def utf_16_le_bytes_2str(data):
     """
     Converts utf16 bytes to Python string value.
     """
-    length = len(data)
-    return unicode(struct.unpack(str(length) + 's', data)[0], 'utf_16_le'). \
-        encode('utf-8')
+    return data.decode('utf_16_le')
 
 
 def get_chunk_size(size_field):
@@ -213,9 +219,9 @@ def dib_to_bmp(dib):
             offset += math.pow(2, bitsperpixel) * 3
     offset = math.ceil(offset / 4.0) * 4
 
-    pixel_offset = struct.pack('<I', 14 + offset)
+    pixel_offset = struct.pack('<I', int(14 + offset))
     file_size = struct.pack('<I', 14 + len(dib))
-    return 'BM' + file_size + '\x00\x00\x00\x00' + pixel_offset + dib
+    return b'BM' + file_size + b'\x00\x00\x00\x00' + pixel_offset + dib
 
 
 def bmp_to_dib(bmp):

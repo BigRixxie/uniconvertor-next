@@ -33,7 +33,7 @@ LOG_MAP = {
     msgconst.JOB: LOG.info,
     msgconst.INFO: LOG.info,
     msgconst.OK: LOG.info,
-    msgconst.WARNING: LOG.warn,
+    msgconst.WARNING: LOG.warning,
     msgconst.ERROR: LOG.error,
     msgconst.STOP: lambda *args: args,
 }
@@ -87,8 +87,10 @@ class UCApplication(object):
             sys.exit(0)
         elif cmds.check_args(cmds.LOG_CMDS):
             log_filepath = os.path.join(self.appdata.app_config_dir, 'uc2.log')
-            log_filepath = log_filepath.decode('utf-8')
-            with open(log_filepath, 'rb') as fileptr:
+            if not os.path.exists(log_filepath):
+                echo('There is no log yet: %s' % log_filepath)
+                sys.exit(1)
+            with open(log_filepath, encoding='utf-8', errors='replace') as fileptr:
                 echo(fileptr.read())
             sys.exit(0)
         elif cmds.check_args(cmds.DIR_CMDS):
@@ -108,7 +110,7 @@ class UCApplication(object):
             sys.exit(1)
 
         self.do_verbose = cmds.check_args(cmds.VERBOSE_CMDS)
-        current_dir = os.getcwdu() if current_dir is None else current_dir
+        current_dir = os.getcwd() if current_dir is None else current_dir
         files, options = cmds.parse_cmd_args(current_dir)
 
         if not files:

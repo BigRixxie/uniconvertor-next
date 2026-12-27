@@ -29,8 +29,8 @@ def merge_cnf(cnf=None, kw=None):
 LOGGING_MAP = {
     'DEBUG': logging.DEBUG,
     'INFO': logging.INFO,
-    'WARN': logging.WARN,
-    'WARNING': logging.WARN,
+    'WARN': logging.WARNING,
+    'WARNING': logging.WARNING,
     'ERROR': logging.ERROR,
     'CRITICAL': logging.CRITICAL,
 }
@@ -44,7 +44,7 @@ def config_logging(filepath, level='INFO'):
         level=level,
         filename=filepath,
         filemode='w',
-        stream=sys.stderr,
+        encoding='utf-8',
     )
 
 

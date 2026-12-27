@@ -17,10 +17,10 @@
 
 import math
 
-from points import distance, midpoint, get_point_angle
-from trafo import apply_trafo_to_paths
-from flattering import flat_path
-from bezier_ops import reverse_path, get_path_length
+from .points import distance, midpoint, get_point_angle
+from .trafo import apply_trafo_to_paths
+from .flattering import flat_path
+from .bezier_ops import reverse_path, get_path_length
 
 TEXT_ALIGN_LEFT = 0
 TEXT_ALIGN_CENTER = 1
@@ -83,7 +83,7 @@ def set_text_on_path(path_obj, text_obj, data):
     sx = 0.0 - xmin + text_shift
 
     trafos = {}
-    for index in pos_dict.keys():
+    for index in pos_dict:
         x, y = pos_dict[index]
         shift = text_obj.cache_layout_data[index][2] / 2.0
         point, angle = _get_point_on_path(fpath, (x + sx + shift) * strech)

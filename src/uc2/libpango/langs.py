@@ -16,12 +16,12 @@
 #  along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 
-MYANMAR = (u'\u1000', u'\u109f')
-MYANMAR_EXT = (u'\uaa60', u'\uaa7f')
-ARABIC = (u'\u0600', u'\u06ff')
-ARABIC_SUPPLEMENT = (u'\u0750', u'\u077f')
-ARABIC_FORMS_A = (u'\ufb50', u'\ufdff')
-ARABIC_FORMS_B = (u'\ufe70', u'\ufeff')
+MYANMAR = ('\u1000', '\u109f')
+MYANMAR_EXT = ('\uaa60', '\uaa7f')
+ARABIC = ('\u0600', '\u06ff')
+ARABIC_SUPPLEMENT = ('\u0750', '\u077f')
+ARABIC_FORMS_A = ('\ufb50', '\ufdff')
+ARABIC_FORMS_B = ('\ufe70', '\ufeff')
 
 
 def check_unicode_range(rng, symbol):

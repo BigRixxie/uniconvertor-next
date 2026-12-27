@@ -16,12 +16,12 @@
 #  along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 
-import cgi
+import html
 import string
 
-import _libpango
+from . import _libpango
 
-from core import PANGO_LAYOUT
+from .core import PANGO_LAYOUT
 
 FAMILIES_LIST = []
 FAMILIES_DICT = {}
@@ -77,12 +77,11 @@ def find_font_and_face(family=None):
 # ---Font sampling
 
 def _set_sample_layout(layout, text, family, fontsize):
-    text = text.encode('utf-8')
     _libpango.set_layout_width(layout, -1)
     fnt_descr = family + ', ' + str(fontsize)
     fnt_descr = _libpango.create_font_description(fnt_descr)
     _libpango.set_layout_font_description(layout, fnt_descr)
-    markup = cgi.escape(text)
+    markup = html.escape(text, quote=False)
     _libpango.set_layout_markup(layout, markup)
 
 

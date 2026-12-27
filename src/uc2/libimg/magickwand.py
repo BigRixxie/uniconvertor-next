@@ -15,7 +15,7 @@
 #  You should have received a copy of the GNU Affero General Public License
 #  along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-from cStringIO import StringIO
+from io import BytesIO
 import logging
 
 UNDEFINED_TYPE = 'UndefinedType'
@@ -39,28 +39,26 @@ LOG = logging.getLogger(__name__)
 
 
 def get_magickwand_version():
-    import _libimg
+    from . import _libimg
     ver = _libimg.get_version()
     return ' '.join(ver[0].split(' ')[1:-1]), ver[1]
 
 
 def check_image_file(filepath):
-    import _libimg
-    _libimg.init_magick()
+    from . import _libimg
     wand = _libimg.new_image()
     ret = _libimg.load_image(wand, filepath)
-    _libimg.terminate_magick()
     LOG.debug('MagickWand check: %s', ret == 1)
     return ret == 1
 
 
 def process_image(raw_content):
-    import _libimg
+    from . import _libimg
     LOG.debug('MagickWand processing started')
     alpha = None
-    _libimg.init_magick()
     wand = _libimg.new_image()
-    _libimg.load_image_blob(wand, raw_content)
+    if not _libimg.load_image_blob(wand, raw_content):
+        raise IOError('ImageMagick cannot read the image')
     if _libimg.get_number_images(wand) > 1:
         LOG.debug('Wand merging.')
         wand = _libimg.merge_layers(wand)
@@ -73,7 +71,7 @@ def process_image(raw_content):
         _libimg.remove_alpha_channel(wand)
         _libimg.set_image_format(alpha_wand, 'png')
         _libimg.set_image_type(alpha_wand, RGBA_TYPE)
-        alpha = StringIO(_libimg.get_image_blob(alpha_wand))
+        alpha = BytesIO(_libimg.get_image_blob(alpha_wand))
         alpha.seek(0)
 
     if image_type in CMYK_TYPES:
@@ -82,21 +80,19 @@ def process_image(raw_content):
     else:
         _libimg.set_image_format(wand, 'png')
 
-    base = StringIO(_libimg.get_image_blob(wand))
+    base = BytesIO(_libimg.get_image_blob(wand))
     base.seek(0)
-    _libimg.terminate_magick()
     return base, alpha
 
 
 def process_pattern(raw_content):
-    import _libimg
+    from . import _libimg
     LOG.debug('MagickWand duotone processing started')
-    _libimg.init_magick()
     wand = _libimg.new_image()
-    _libimg.load_image_blob(wand, raw_content)
+    if not _libimg.load_image_blob(wand, raw_content):
+        raise IOError('ImageMagick cannot read the image')
     image_type = _libimg.get_image_type(wand)
     _libimg.set_image_format(wand, 'tiff')
-    base = StringIO(_libimg.get_image_blob(wand))
+    base = BytesIO(_libimg.get_image_blob(wand))
     base.seek(0)
-    _libimg.terminate_magick()
     return base, image_type in DUOTONES

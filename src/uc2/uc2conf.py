@@ -24,7 +24,7 @@ from uc2.utils import fsutils
 
 class UCData:
     app = None
-    app_name = 'UniConvertor'
+    app_name = 'UniConvertor Next'
     app_proc = 'uniconvertor'
     app_org = 'sK1 Project'
     app_domain = 'sk1project.net'
@@ -65,8 +65,11 @@ class UCData:
             filename = 'built-in_%s.icm' % item
             path = os.path.join(self.app_color_profile_dir, filename)
             if not fsutils.exists(path):
+                # another process must not see a half of the file
                 path = fsutils.upath(path)
-                libcms.cms_save_default_profile(path, item)
+                temp_path = '%s.%d' % (path, os.getpid())
+                libcms.cms_save_default_profile(temp_path, item)
+                os.replace(temp_path, path)
 
 
 class UCConfig(SerializedConfig):

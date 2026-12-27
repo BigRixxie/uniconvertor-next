@@ -32,4 +32,4 @@ MESSAGES = {
     STOP: 'STOP',
 }
 
-MAX_LEN = max(*[len(val) for val in MESSAGES.values()])
+MAX_LEN = max(*[len(val) for val in list(MESSAGES.values())])

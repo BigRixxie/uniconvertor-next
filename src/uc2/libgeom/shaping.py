@@ -20,10 +20,10 @@ import cairo
 import math
 from copy import deepcopy
 
-from bbox import is_bbox_overlap, sum_bbox
-from bezier_ops import bezier_base_point, get_paths_bbox
-from cwrap import create_cpath
-from points import mult_point, add_points, distance, midpoint
+from .bbox import is_bbox_overlap, sum_bbox
+from .bezier_ops import bezier_base_point, get_paths_bbox
+from .cwrap import create_cpath
+from .points import mult_point, add_points, distance, midpoint
 from uc2 import libcairo, sk2const
 
 CAPS = {
@@ -76,7 +76,7 @@ class ObjHitSurface:
         self.ctx = cairo.Context(self.surface)
 
     def destroy(self):
-        for item in self.__dict__.keys():
+        for item in self.__dict__:
             self.__dict__[item] = None
 
     def clear(self):
@@ -120,7 +120,7 @@ class StrokeHitSurface:
         self.ctx = cairo.Context(self.surface)
 
     def destroy(self):
-        for item in self.__dict__.keys():
+        for item in self.__dict__:
             self.__dict__[item] = None
 
     def clear(self):
@@ -177,7 +177,7 @@ class CurveObject:
             self.hit_test.destroy()
         if self.stroke_test:
             self.stroke_test.destroy()
-        for item in self.__dict__.keys():
+        for item in self.__dict__:
             self.__dict__[item] = None
 
     def get_bbox(self):

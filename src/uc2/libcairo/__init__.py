@@ -15,11 +15,14 @@
 #  You should have received a copy of the GNU Affero General Public License
 #  along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
+import array
+import sys
+
 import cairo
-from cStringIO import StringIO
+from io import BytesIO
 
 from uc2 import uc2const
-import _libcairo
+from . import _libcairo
 
 SURFACE = cairo.ImageSurface(cairo.FORMAT_RGB24, 1, 1)
 CTX = cairo.Context(SURFACE)
@@ -193,7 +196,7 @@ def check_surface_whiteness(surface):
 
 
 def image_to_surface_n(image):
-    png_stream = StringIO()
+    png_stream = BytesIO()
     image.save(png_stream, format='PNG')
     png_stream.seek(0)
     return cairo.ImageSurface.create_from_png(png_stream)
@@ -203,13 +206,15 @@ def image_to_surface(image):
     if image.mode not in (uc2const.IMAGE_RGB, uc2const.IMAGE_RGBA):
         image = image.convert(uc2const.IMAGE_RGBA if image.mode.endswith('A')
                               else uc2const.IMAGE_RGB)
-    surface = None
-    w,h = image.size
-    image.load()
+    w, h = image.size
     if image.mode == uc2const.IMAGE_RGBA:
-        surface = cairo.ImageSurface(cairo.FORMAT_ARGB32, w, h)
-        _libcairo.draw_rgba_image(surface, image.im, w, h)
-    elif image.mode == uc2const.IMAGE_RGB:
-        surface = cairo.ImageSurface(cairo.FORMAT_RGB24, w, h)
-        _libcairo.draw_rgb_image(surface, image.im, w, h)
-    return surface
+        # cairo needs premultiplied alpha
+        fmt, pixels = cairo.FORMAT_ARGB32, \
+            image.convert('RGBa').tobytes('raw', 'BGRa')
+    else:
+        fmt, pixels = cairo.FORMAT_RGB24, image.tobytes('raw', 'BGRX')
+    if sys.byteorder == 'big':
+        pixels = array.array('I', pixels)
+        pixels.byteswap()
+        pixels = pixels.tobytes()
+    return cairo.ImageSurface.create_for_data(bytearray(pixels), fmt, w, h)

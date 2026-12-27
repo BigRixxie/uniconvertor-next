@@ -18,14 +18,14 @@
 import copy
 from copy import deepcopy
 
-import libcms
+from . import libcms
 
 from uc2 import uc2const
 from uc2.uc2const import COLOR_RGB, COLOR_CMYK, COLOR_LAB, COLOR_GRAY, \
     COLOR_SPOT, COLOR_DISPLAY, COLOR_REG
 from uc2.uc2const import IMAGE_MONO, IMAGE_GRAY, IMAGE_RGB, IMAGE_CMYK, \
     IMAGE_LAB, IMAGE_TO_COLOR
-from uc2.utils import fsutils
+from uc2.utils import fsutils, round_int
 
 CS = [COLOR_RGB, COLOR_CMYK, COLOR_LAB, COLOR_GRAY]
 
@@ -54,11 +54,11 @@ def color_to_spot(color):
 
 
 def val_100(vals):
-    return [int(round(100 * x)) for x in vals]
+    return [round_int(100 * x) for x in vals]
 
 
 def val_255(vals):
-    return [int(round(255 * x)) for x in vals]
+    return [round_int(255 * x) for x in vals]
 
 
 def val_255_to_dec(vals):
@@ -92,14 +92,14 @@ def rgb_to_hexcolor(color):
     """Converts list of RGB float values to hex color string.
     For example: [1.0, 0.0, 1.0] => #ff00ff
     """
-    return '#%02x%02x%02x' % tuple(int(round(255 * x)) for x in color)
+    return '#%02x%02x%02x' % tuple(round_int(255 * x) for x in color)
 
 
 def rgba_to_hexcolor(color):
     """Converts list of RGBA float values to hex color string.
     For example: [1.0, 0.0, 1.0, 1.0] => #ff00ffff
     """
-    return '#%02x%02x%02x%02x' % tuple(int(round(255 * x)) for x in color)
+    return '#%02x%02x%02x%02x' % tuple(round_int(255 * x) for x in color)
 
 
 def cmyk_to_hexcolor(color):
@@ -330,12 +330,12 @@ def colorb(color=None, cmyk=False):
 
     result = []
     if color[0] == uc2const.COLOR_LAB:
-        result.append(int(round(values[0] * 100)))
-        result.append(int(round(values[1] * 255)))
-        result.append(int(round(values[2] * 255)))
+        result.append(round_int(values[0] * 100))
+        result.append(round_int(values[1] * 255))
+        result.append(round_int(values[2] * 255))
     else:
         for value in values:
-            result.append(int(round(value * 255)))
+            result.append(round_int(value * 255))
 
     if len(result) == 1:
         result += [0, 0, 0]

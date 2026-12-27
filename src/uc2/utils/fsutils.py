@@ -31,8 +31,7 @@ LOG = logging.getLogger(__name__)
 IS_MSW = system.get_os_family() == system.WINDOWS
 IS_MAC = system.get_os_family() == system.MACOSX
 
-HOME = os.path.expanduser('~') \
-    .decode(sys.getfilesystemencoding()).encode('utf-8')
+HOME = os.path.expanduser('~')
 
 
 def expanduser(path=''):
@@ -43,20 +42,13 @@ def normalize_path(path):
     return os.path.abspath(expanduser(path))
 
 
-def get_sys_path(path):
-    if not isinstance(path, unicode):
-        path = path.decode('utf-8')
-    return path.encode(sys.getfilesystemencoding())
-
-
-def get_utf8_path(path):
-    if not isinstance(path, unicode):
-        path = path.decode(sys.getfilesystemencoding())
-    return path.encode('utf-8')
-
-
 def upath(path):
-    return path.decode('utf8') if not isinstance(path, unicode) else path
+    return os.fsdecode(path)
+
+
+# Python 2 needed three different path encodings. The names are kept because
+# they are a part of the public API.
+get_sys_path = get_utf8_path = upath
 
 
 def isfile(path):
@@ -86,7 +78,7 @@ def get_fileptr(path, writable=False):
 
 
 def makedirs(path):
-    os.makedirs(upath(path))
+    os.makedirs(upath(path), exist_ok=True)
 
 
 def lexists(path):
@@ -106,7 +98,7 @@ def rename(oldpath, newpath):
 
 
 def listdir(path):
-    return [pth.encode('utf8') for pth in os.listdir(upath(path))]
+    return os.listdir(upath(path))
 
 
 def copy(src, dest):

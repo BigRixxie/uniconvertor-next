@@ -18,8 +18,9 @@
 import cairo
 import logging
 from base64 import b64encode
-from cStringIO import StringIO
+from io import BytesIO
 
+import PIL
 from PIL import Image
 
 from uc2 import libgeom
@@ -29,7 +30,7 @@ LOG = logging.getLogger(__name__)
 
 
 def get_version():
-    return Image.PILLOW_VERSION
+    return PIL.__version__
 
 
 def get_magickwand_version():
@@ -38,21 +39,22 @@ def get_magickwand_version():
 
 def check_image(path):
     try:
-        Image.open(path)
+        with Image.open(path):
+            pass
         LOG.debug('PIL check: True')
         return True
     except Exception:
         return magickwand.check_image_file(path)
 
 
-EPS_HEADER = '%!PS-Adobe-3.0 EPSF-3.0'
+EPS_HEADER = b'%!PS-Adobe-3.0 EPSF-3.0'
 
 
 def read_pattern(raw_content):
     if raw_content[:len(EPS_HEADER)] == EPS_HEADER:
-        return b64encode(raw_content), 'EPS'
+        return b64encode(raw_content).decode('ascii'), 'EPS'
     fobj, flag = magickwand.process_pattern(raw_content)
-    return b64encode(fobj.getvalue()), flag
+    return b64encode(fobj.getvalue()).decode('ascii'), flag
 
 
 def generate_preview(presenter, renderer_cls, size=(100, 100),
@@ -83,15 +85,15 @@ def generate_preview(presenter, renderer_cls, size=(100, 100),
         for item in layers:
             rend.render(ctx, item.childs)
     # ---rendering
-    image_stream = StringIO()
+    image_stream = BytesIO()
     surface.write_to_png(image_stream)
 
     if not img_format == 'PNG':
         image_stream.seek(0, 0)
         image = Image.open(image_stream)
         image.load()
-        image_stream = StringIO()
+        image_stream = BytesIO()
         image.save(image_stream, format=img_format)
 
     image_str = image_stream.getvalue()
-    return b64encode(image_str) if encoded else image_str
+    return b64encode(image_str).decode('ascii') if encoded else image_str

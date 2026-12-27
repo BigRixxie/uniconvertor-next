@@ -17,7 +17,7 @@
 
 import logging
 
-from uc2.utils import fsutils
+from uc2.utils import fsutils, pyliteral
 
 LOG = logging.getLogger(__name__)
 
@@ -31,7 +31,7 @@ class SerializedConfig(object):
     def update(self, cnf=None):
         cnf = cnf or {}
         if cnf:
-            for key in cnf.keys():
+            for key in cnf:
                 if hasattr(self, key):
                     setattr(self, key, cnf[key])
 
@@ -45,14 +45,14 @@ class SerializedConfig(object):
 
             while True:
                 line = fileobj.readline()
-                if line.startswith('<?xml') or not line:
+                if line.startswith(b'<?xml') or not line:
                     break
-                if line.startswith('#'):
+                if line.startswith(b'#') or not line.strip():
                     continue
-                line = fsutils.get_utf8_path('self.%s' % line)
                 try:
-                    code = compile(line, '<string>', 'exec')
-                    exec code
+                    key, value = line.split(b'=', 1)
+                    setattr(self, key.decode('ascii').strip(),
+                            pyliteral.loads(value.strip()))
                 except Exception as e:
                     LOG.error('ERROR>>> %s\n%s', line, e)
             fileobj.close()
@@ -69,17 +69,16 @@ class SerializedConfig(object):
             return
 
         defaults = SerializedConfig.__dict__
-        items = self.__dict__.items()
-        items.sort()
+        items = sorted(self.__dict__.items(), key=lambda item: item[0])
         for key, value in items:
             if key in defaults and defaults[key] == value:
                 continue
             if key in ['filename', 'app']:
                 continue
             try:
-                line = fsutils.get_sys_path('%s = %s\n' % (key, value.__repr__()))
+                line = '%s = %s\n' % (key, pyliteral.dumps(value))
             except Exception as e:
                 LOG.error('ERROR>>> %s', e)
                 continue
-            fileobj.write(line)
+            fileobj.write(line.encode('utf-8'))
         fileobj.close()

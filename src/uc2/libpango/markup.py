@@ -20,7 +20,6 @@ from copy import deepcopy
 
 
 def escape(s):
-    s = s.encode('utf-8')
     return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
 
 
@@ -100,7 +99,7 @@ def apply_markup(text, markup):
     for item in text:
         text_list.append(escape(item))
     tag_dict = markup_to_tag_dict(local_markup)
-    keys = tag_dict.keys()
+    keys = list(tag_dict.keys())
     keys.sort(reverse=True)
     for index in keys:
         text_list.insert(index, tag_dict[index])
@@ -141,7 +140,7 @@ def apply_glyph_markup(text, text_range, markup, check_nt=False):
     for item in text:
         text_list.append(escape(item))
     tag_dict, vpos = glyph_markup_to_tag_dict(local_markup, check_nt)
-    keys = tag_dict.keys()
+    keys = list(tag_dict.keys())
     keys.sort(reverse=True)
     for index in keys:
         text_list.insert(index, tag_dict[index])

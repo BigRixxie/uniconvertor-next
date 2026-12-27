@@ -39,7 +39,7 @@ def normalize_options(options):
         if key in options:
             options.pop(key)
 
-    keys = options.keys()
+    keys = list(options.keys())
     for key in keys:
         if '-' in key:
             options[key.replace('-', '_')] = options.pop(key)
@@ -88,7 +88,7 @@ def convert(appdata, files, options):
         else:
             doc = loader(appdata, files[0], **options)
     except Exception:
-        msg = 'Error while loading "%s"' % files[0]
+        msg = 'Error while loading "%s". ' % files[0]
         msg += 'The file may be corrupted or contains unknown file format.'
         events.emit(events.MESSAGES, msgconst.ERROR, msg)
 
@@ -182,10 +182,12 @@ def multiple_convert(appdata, files, options):
 
     filelist = files[:-1]
     dir_path = files[-1]
+    failed = 0
     for filepath in filelist:
         if not os.path.exists(filepath):
             msg = 'File "%s" is not found' % filepath
             events.emit(events.MESSAGES, msgconst.STOP, msg)
+            failed += 1
             continue
         filename = os.path.basename(filepath).split('.', 1)[0]
         out_filepath = os.path.join(dir_path, '%s.%s' % (filename, saver_ext))
@@ -198,9 +200,12 @@ def multiple_convert(appdata, files, options):
                 echo('Translation of "%s"' % filepath)
                 echo('into "%s" ...[  OK  ]\n' % out_filepath)
         except Exception:
+            failed += 1
             if verbose_short:
                 echo('Translation of "%s"' % filepath)
                 echo('into "%s" ...[ FAIL ]\n' % out_filepath)
+    if failed:
+        raise RuntimeError('%d of %d files failed' % (failed, len(filelist)))
 
 
 def wildcard_convert(appdata, files, options):
@@ -215,8 +220,9 @@ def wildcard_convert(appdata, files, options):
     if not filelist:
         msg = 'There are not files for requested wildcard "%s"' % wildcard
         events.emit(events.MESSAGES, msgconst.STOP, msg)
-        return
+        raise IOError(msg)
 
+    failed = 0
     for filepath, subpath, filename in filelist:
         dir_path = os.path.join(files[1], subpath)
         if not os.path.exists(dir_path):
@@ -231,6 +237,9 @@ def wildcard_convert(appdata, files, options):
                 echo('Translation of "%s"' % filepath)
                 echo('into "%s" ...[  OK  ]\n' % out_filepath)
         except Exception:
+            failed += 1
             if verbose_short:
                 echo('Translation of "%s"' % filepath)
                 echo('into "%s" ...[ FAIL ]\n' % out_filepath)
+    if failed:
+        raise RuntimeError('%d of %d files failed' % (failed, len(filelist)))
