@@ -1,0 +1,139 @@
+name: Packages
+
+# Builds and tests everything that a release needs. It publishes nothing.
+on:
+  push:
+    branches: [main, python3-port]
+
+permissions:
+  contents: read
+
+jobs:
+  source:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803  # v6
+      - name: Archive
+        run: |
+          version=$(sed -n "s/^VERSION = '\(.*\)'/\1/p" src/uc2/uc2const.py)
+          name=uniconvertor-next-$version
+          mkdir out
+          git archive --format=tar --prefix="$name/" HEAD |
+            gzip -9n >"out/$name-source.tar.gz"
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f  # v6
+        with:
+          name: source
+          path: out/*
+          if-no-files-found: error
+
+  deb:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        image: ["ubuntu:24.04", "ubuntu:26.04", "debian:13"]
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803  # v6
+      - name: Build twice and compare
+        run: |
+          mkdir out again
+          SOURCE_DATE_EPOCH=$(git log -1 --format=%ct)
+          for dir in out again; do
+            docker run --rm -v "$PWD:/repo:ro" -v "$PWD/$dir:/out" \
+              -e SOURCE_DATE_EPOCH="$SOURCE_DATE_EPOCH" "${{ matrix.image }}" \
+              bash /repo/packaging/linux/build_deb.sh /out
+          done
+          sha256sum out/*.deb again/*.deb
+          diff -r out again
+      - name: Install, test and remove in a clean container
+        run: |
+          docker run --rm -v "$PWD:/repo:ro" "${{ matrix.image }}" \
+            bash -c 'bash /repo/packaging/linux/test_deb.sh /repo/out/*.deb'
+      - name: Name of the artifact
+        run: echo "NAME=deb-$(tr -d ':.' <<<'${{ matrix.image }}')" >>"$GITHUB_ENV"
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f  # v6
+        with:
+          name: ${{ env.NAME }}
+          path: out/*
+          if-no-files-found: error
+
+  windows-build:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: msys2 {0}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803  # v6
+      - uses: msys2/setup-msys2@44f5200f40cc9c28b5d3fdc83540783f92d61f5e  # v2
+        with:
+          msystem: UCRT64
+          update: true
+          install: git zip dos2unix
+          pacboy: >-
+            gcc:p pkgconf:p cairo:p pango:p lcms2:p imagemagick:p python:p
+            python-pip:p python-build:p python-setuptools:p python-cairo:p
+            python-pillow:p python-reportlab:p pyinstaller:p nsis:p
+      - name: Build and install the Python package
+        run: |
+          export SOURCE_DATE_EPOCH=$(git log -1 --format=%ct)
+          LDFLAGS=-Wl,--no-insert-timestamp \
+            python -m build --wheel --no-isolation
+          python -m pip install --break-system-packages --no-deps dist/*.whl
+      - name: Build twice and compare
+        run: |
+          export SOURCE_DATE_EPOCH=$(git log -1 --format=%ct)
+          bash packaging/windows/build.sh out
+          bash packaging/windows/build.sh again
+          sha256sum out/* again/*
+          diff -r out again
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f  # v6
+        if: always()
+        with:
+          name: windows
+          path: out/*
+          if-no-files-found: error
+
+  windows-test:
+    needs: windows-build
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803  # v6
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1  # v6
+        with:
+          python-version: "3.13"
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131  # v7
+        with:
+          name: windows
+          path: out
+      - name: Install, test, update and remove
+        shell: powershell
+        run: |
+          python -m pip install -q pillow
+          $setup = (Resolve-Path out\*-setup.exe).Path
+          $portable = (Resolve-Path out\*-portable.zip).Path
+          .\packaging\windows\test_installer.ps1 $setup $portable
+
+  release-files:
+    needs: [source, deb, windows-test]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131  # v7
+        with:
+          path: out
+          merge-multiple: true
+      - name: Checksums
+        run: |
+          cd out
+          sha256sum -- * >../SHA256SUMS
+          mv ../SHA256SUMS .
+          cat SHA256SUMS
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f  # v6
+        with:
+          name: release-files
+          path: out/*
+          if-no-files-found: error
