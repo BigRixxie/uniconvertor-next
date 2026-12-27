@@ -19,7 +19,7 @@ is supported.
 | SK2 | Verified | Verified | The native format, keeps text |
 | SK1, SK | Verified | Verified | Pictures: export is verified, import is not compared, because the original hangs on its own files |
 | PDF | Not supported | Verified | Text is exported as curves |
-| FIG | Verified | Verified | Text is verified for export only |
+| FIG | Verified | Verified | Text is verified for export only. The page size is `Custom`, as in the original: `fig2dev` makes SVG from such a file, but refuses PDF and PNG |
 | CMX, CCX | Verified | Verified | Verified with files made by UniConvertor, not by CorelDRAW. No pictures. 32-bit CMX is refused with an error |
 | CDR X5, X6 | Limited | - | Checked with one CorelDRAW file of each version, by comparison with the preview which CorelDRAW saves in the file. Rectangles, ellipses, curves, 24 bit pictures (checked in X6), plain fills and outlines. Skipped with a warning in the log: text, polygons, lenses and transparency, rounded corners. Gradient fills are lost |
 | CDR 6 to X4 | Untested | Limited | No sample files. The importer of 6 to X3 is that of the original. Export writes CMX data, as the original does |

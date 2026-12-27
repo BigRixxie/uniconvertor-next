@@ -9,28 +9,99 @@ A universal vector graphics converter for Python 3.
 > [here](https://github.com/BigRixxie/uniconvertor-next/issues), not to the
 > original authors.
 
-**Status: alpha.** The conversion engine runs on Python 3.12 and 3.13 without
-any Python 2 code. Its output is compared with files made by the original
-application. See [docs/FORMATS.md](docs/FORMATS.md) for what is verified and
-what is not.
+![Demo: SVG to PDF, WMF to SVG and PES to SVG](docs/images/demo.gif)
 
-## Example
+*Real commands and results, drawn by librsvg and Poppler.*
+
+**Status: alpha, a command line program.** There is no graphical interface yet.
+Results are compared with files made by the original application, see
+[docs/FORMATS.md](docs/FORMATS.md).
+
+## Download and install
+
+Files are on the [Releases](https://github.com/BigRixxie/uniconvertor-next/releases)
+page. If it is empty, nothing is published yet:
+[build from source](#build-from-source).
+
+### Windows 10 and 11, 64 bit
+
+1. Download `uniconvertor-next-…-windows-x64-setup.exe` and run it. Python and
+   administrator rights are not needed.
+2. Open **UniConvertor Next** in the Start menu, or a new terminal, and type:
+
+```bat
+uniconvertor drawing.svg drawing.pdf
+```
+
+The installer is not signed, so Windows can show "Windows protected your PC".
+Compare the [checksum](#checksums) first, then choose *More info*, *Run anyway*.
+Uninstall it in *Settings, Apps*.
+
+Without installation: unpack `…-windows-x64-portable.zip` and run `prompt.cmd`.
+
+### Ubuntu 24.04, Ubuntu 26.04, Debian 13 (amd64)
+
+Download the `.deb` file for your system, then in its directory:
 
 ```sh
+sudo apt install ./uniconvertor-next-*.deb
 uniconvertor drawing.svg drawing.pdf
+```
+
+Uninstall: `sudo apt remove uniconvertor-next`. Each file works only on the
+system in its name.
+
+### Checksums
+
+Download `SHA256SUMS` too. Linux:
+
+```sh
+sha256sum -c --ignore-missing SHA256SUMS
+```
+
+Windows (PowerShell), compare the result with the line in `SHA256SUMS`:
+
+```powershell
+Get-FileHash .\uniconvertor-next-*-setup.exe
+```
+
+## Formats
+
+| | Read | Write |
+| --- | --- | --- |
+| Drawings | SVG, SVGZ, SK2, SK1, SK, FIG, CMX, CCX, CGM, PLT, DST, WMF, PES; partly XAR and CDR X5, X6 | SVG, SVGZ, PDF, SK2, SK1, SK, FIG, CMX, CGM, PLT, DST |
+| Pictures | PNG, TIFF, JPEG, JPEG 2000, GIF, BMP, PCX, PPM, XBM, WEBP | PNG |
+| Palettes | SKP, GPL, Scribus, SOC, CPL, CorelDRAW XML, ASE, ACO, JCW | the same |
+
+Not supported: reading of PDF, AI, EPS, EMF, and CDR of CorelDRAW X7 or newer.
+CDR 6 to X4, XPM, PSD and XCF are not tested with real files. What is lost in
+every format is written in [docs/FORMATS.md](docs/FORMATS.md).
+
+Vector objects stay vector objects: Bezier curves, colors, gradients and
+transparency are converted, not rasterized.
+
+## More examples
+
+```sh
 uniconvertor drawing.svg drawing.fig
 uniconvertor --format=PDF "clipart/*.svg" clipart_pdf/
 ```
 
-Vector objects stay vector objects: Bezier curves, colors, gradients and
-transparency are converted, not rasterized. All options are described in
-[docs/CLI.md](docs/CLI.md).
+All options are described in [docs/CLI.md](docs/CLI.md).
 
-## Installation
+## Platforms
+
+| System | State |
+| --- | --- |
+| Ubuntu 24.04, 26.04, Debian 13, amd64 | Package is installed, tested and removed in clean containers |
+| Windows, 64 bit | Installer is tested on a clean Windows Server 2025 of GitHub, not on a Windows 10 or 11 computer. Outlines of letters can differ from Linux by about a point |
+| Other Linux, ARM | Not tested, build from source |
+| macOS | Not tested, no package |
+
+## Build from source
 
 ### Linux
 
-There are no published packages yet, so UniConvertor Next is built from source.
 You need Python 3.12 or newer, a C compiler and four libraries.
 
 Debian 12, Ubuntu 24.04 and newer:
@@ -50,7 +121,7 @@ sudo dnf install gcc pkgconf python3-devel cairo-devel pango-devel \
 Then:
 
 ```sh
-git clone https://github.com/BigRixxie/uniconvertor-next
+git clone -b python3-port https://github.com/BigRixxie/uniconvertor-next
 cd uniconvertor-next
 python3 -m venv .venv
 .venv/bin/pip install .
@@ -69,15 +140,15 @@ P=mingw-w64-ucrt-x86_64
 pacman -S git $P-gcc $P-pkgconf $P-cairo $P-pango $P-lcms2 $P-imagemagick \
     $P-python $P-python-pip $P-python-build $P-python-setuptools \
     $P-python-cairo $P-python-pillow $P-python-reportlab
-git clone https://github.com/BigRixxie/uniconvertor-next
+git clone -b python3-port https://github.com/BigRixxie/uniconvertor-next
 cd uniconvertor-next
 python -m build --wheel --no-isolation
 python -m pip install --break-system-packages --no-deps dist/*.whl
 uniconvertor --parts
 ```
 
-There is no installer yet, see [ROADMAP.md](ROADMAP.md). macOS has not been
-tested yet.
+How the packages are made: [packaging](packaging) and
+[package.yml](.github/workflows/package.yml).
 
 ## Python API
 

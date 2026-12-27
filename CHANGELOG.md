@@ -1,6 +1,6 @@
 # Changelog
 
-## 2.1.0.dev0 (not released)
+## 2.1.0a1
 
 The first version of UniConvertor Next, an independent Python 3 port of
 UniConvertor 2.0rc5.
@@ -18,6 +18,8 @@ UniConvertor 2.0rc5.
 
 ### Added
 
+- Windows installer and portable archive, packages for Ubuntu 24.04, 26.04 and
+  Debian 13.
 - CDR import: ZIP based files of CorelDRAW X5 and X6 (X4 is accepted, but not
   tested), ellipses, pictures (X4 and newer), styles of objects.
 - WMF import: bitmaps of `DibStretchBlt` and `DibBitBlt` records.

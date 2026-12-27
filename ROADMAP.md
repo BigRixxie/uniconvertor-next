@@ -2,7 +2,7 @@
 
 What is done and verified is listed in [docs/FORMATS.md](docs/FORMATS.md).
 
-## Before the first release
+## Before the final 2.1.0
 
 1. Check CDR import with real CorelDRAW files, versions 6 to X4. Freely
    licensed samples are needed.
@@ -19,8 +19,8 @@ What is done and verified is listed in [docs/FORMATS.md](docs/FORMATS.md).
   points are saved. `gradientTransform` should be written.
 - SVG import: patterns, masks, inherited gradient attributes, sizes in percent
   for circle radius.
+- Signed Windows installer.
 - Binary wheels for Linux with bundled libraries (`auditwheel`).
-- Windows: an installer, and a build for Python from python.org. Only Python of
-  MSYS2 is tested.
+- Python from python.org on Windows: only Python of MSYS2 is tested.
 - Optional graphical interface with drag and drop and batch conversion, after
   the engine is stable.
