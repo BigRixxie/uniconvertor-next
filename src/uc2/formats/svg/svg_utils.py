@@ -66,17 +66,24 @@ def trafo_matrix(m11, m21, m12, m22, dx, dy):
     return [m11, m21, m12, m22, dx, dy]
 
 
+TRAFO_RE = re.compile(r'(\w+)\s*\(([^)]*)\)')
+TRAFO_FUNCS = {
+    'matrix': trafo_matrix,
+    'translate': trafo_translate,
+    'scale': trafo_scale,
+    'rotate': trafo_rotate,
+    'skewX': trafo_skewX,
+    'skewY': trafo_skewY,
+}
+
+
 def get_svg_trafo(strafo):
     trafo = [] + libgeom.NORMAL_TRAFO
-    trs = strafo.split(') ')
-    trs.reverse()
-    for tr in trs:
-        tr += ')'
-        tr = tr.replace(', ', ',').replace(' ', ',').replace('))', ')')
+    for name, args in reversed(TRAFO_RE.findall(strafo)):
         try:
-            code = compile('tr=trafo_' + tr, '<string>', 'exec')
-            exec code
-        except:
+            tr = TRAFO_FUNCS[name](*(parse_svg_coords(args) or []))
+        except (KeyError, TypeError, ValueError):
+            LOG.warning('Incorrect transform %s(%s)', name, args)
             continue
         trafo = libgeom.multiply_trafo(trafo, tr)
     return trafo
@@ -524,7 +531,7 @@ def create_rect(x, y, w, h):
 
 def translate_style_dict(style):
     ret = ''
-    for item in style.keys():
+    for item in style:
         ret += '%s:%s;' % (item, style[item])
     return ret
 

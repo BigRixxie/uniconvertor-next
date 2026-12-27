@@ -17,13 +17,15 @@
 
 import logging
 import os
+import re
 from base64 import b64decode, b64encode
-from cStringIO import StringIO
+from io import BytesIO
 from copy import deepcopy
 
 from PIL import Image
 
-from uc2 import uc2const, libgeom, libpango, cms, sk2const, utils
+from uc2 import uc2const, libgeom, libpango, cms, sk2const, utils, events, \
+    msgconst
 from uc2.utils import fsutils
 from uc2.formats.sk2 import sk2_model
 from uc2.formats.svg import svg_const, svg_utils
@@ -77,6 +79,11 @@ SK2_GRAD_EXTEND = {
 }
 
 
+# sizes which are relative to width (2) or height (3) of the user space
+PERCENT_ATTRS = {'x': 2, 'width': 2, 'cx': 2, 'rx': 2, 'x1': 2, 'x2': 2,
+                 'y': 3, 'height': 3, 'cy': 3, 'ry': 3, 'y1': 3, 'y2': 3}
+
+
 class SVG_to_SK2_Translator(object):
     page = None
     layer = None
@@ -119,7 +126,7 @@ class SVG_to_SK2_Translator(object):
         self._clear_objs()
 
     def _clear_objs(self):
-        for item in self.__dict__.keys():
+        for item in self.__dict__:
             obj = self.__dict__[item]
             if isinstance(obj, list):
                 self.__dict__[item] = []
@@ -170,6 +177,22 @@ class SVG_to_SK2_Translator(object):
         vbox = vbox.replace(',', ' ').replace('  ', ' ')
         return [self.recalc_size(item) for item in vbox.split()]
 
+    def get_gradient_size(self, attrs, name, default, bbox_default):
+        val = attrs.get(name)
+        if attrs.get('gradientUnits') == 'userSpaceOnUse':
+            return default if not val else self.recalc_size(val)
+        # objectBoundingBox: part of the object size
+        if not val:
+            return bbox_default
+        return float(val[:-1]) / 100.0 if val.endswith('%') else float(val)
+
+    def parse_gradient_trafo(self, attrs):
+        if 'gradientTransform' in attrs:
+            strafo = attrs['gradientTransform']
+            self.style_opts['grad-trafo'] = get_svg_trafo(strafo)
+        self.style_opts['grad-bbox'] = \
+            attrs.get('gradientUnits') != 'userSpaceOnUse'
+
     def parse_def(self, svg_obj):
         if 'color' in svg_obj.attrs:
             if svg_obj.attrs['color'] == 'inherit':
@@ -191,22 +214,12 @@ class SVG_to_SK2_Translator(object):
             else:
                 return []
 
-            x1 = 0.0
-            y1 = 0.0
-            x2 = self.user_space[2]
-            y2 = 0.0
-            if 'x1' in svg_obj.attrs:
-                x1 = self.recalc_size(svg_obj.attrs['x1'])
-            if 'y1' in svg_obj.attrs:
-                y1 = self.recalc_size(svg_obj.attrs['y1'])
-            if 'x2' in svg_obj.attrs:
-                x2 = self.recalc_size(svg_obj.attrs['x2'])
-            if 'y2' in svg_obj.attrs:
-                y2 = self.recalc_size(svg_obj.attrs['y2'])
-
-            if 'gradientTransform' in svg_obj.attrs:
-                strafo = svg_obj.attrs['gradientTransform']
-                self.style_opts['grad-trafo'] = get_svg_trafo(strafo)
+            attrs = svg_obj.attrs
+            x1 = self.get_gradient_size(attrs, 'x1', 0.0, 0.0)
+            y1 = self.get_gradient_size(attrs, 'y1', 0.0, 0.0)
+            x2 = self.get_gradient_size(attrs, 'x2', self.user_space[2], 1.0)
+            y2 = self.get_gradient_size(attrs, 'y2', 0.0, 0.0)
+            self.parse_gradient_trafo(attrs)
 
             extend = sk2const.GRADIENT_EXTEND_PAD
             if 'spreadMethod' in svg_obj.attrs:
@@ -234,18 +247,12 @@ class SVG_to_SK2_Translator(object):
 
             cx = self.user_space[2] / 2.0 + self.user_space[0]
             cy = self.user_space[3] / 2.0 + self.user_space[1]
-            if 'cx' in svg_obj.attrs:
-                cx = self.recalc_size(svg_obj.attrs['cx'])
-            if 'cy' in svg_obj.attrs:
-                cy = self.recalc_size(svg_obj.attrs['cy'])
-
             r = self.user_space[2] / 2.0 + self.user_space[0]
-            if 'r' in svg_obj.attrs:
-                r = self.recalc_size(svg_obj.attrs['r'])
-
-            if 'gradientTransform' in svg_obj.attrs:
-                strafo = svg_obj.attrs['gradientTransform']
-                self.style_opts['grad-trafo'] = get_svg_trafo(strafo)
+            attrs = svg_obj.attrs
+            cx = self.get_gradient_size(attrs, 'cx', cx, 0.5)
+            cy = self.get_gradient_size(attrs, 'cy', cy, 0.5)
+            r = self.get_gradient_size(attrs, 'r', r, 0.5)
+            self.parse_gradient_trafo(attrs)
 
             extend = sk2const.GRADIENT_EXTEND_PAD
             if 'spreadMethod' in svg_obj.attrs:
@@ -299,7 +306,7 @@ class SVG_to_SK2_Translator(object):
             else:
                 self.current_color = svg_obj.attrs['color']
         style = deepcopy(style_in)
-        for item in svg_const.SVG_STYLE.keys():
+        for item in svg_const.SVG_STYLE:
             if item in svg_obj.attrs:
                 val = svg_obj.attrs[item]
                 if not val == 'inherit':
@@ -309,7 +316,7 @@ class SVG_to_SK2_Translator(object):
             for class_name in class_names:
                 if class_name in self.classes:
                     class_ = self.classes[class_name]
-                    for item in class_.keys():
+                    for item in class_:
                         if item == 'opacity' and item in style_in:
                             op = float(class_[item]) * float(style_in[item])
                             style['opacity'] = str(op)
@@ -362,9 +369,10 @@ class SVG_to_SK2_Translator(object):
                         for stop in sk2_style[0][2][2]:
                             color = stop[1]
                             color[2] *= alpha
-                if 'grad-trafo' in self.style_opts:
-                    tr = [] + self.style_opts['grad-trafo']
-                    self.style_opts['fill-grad-trafo'] = tr
+                for key in ('grad-trafo', 'grad-bbox'):
+                    if key in self.style_opts:
+                        self.style_opts['fill-' + key] = \
+                            self.style_opts.pop(key)
             else:
                 clr = parse_svg_color(fill, alpha, self.current_color)
                 if clr:
@@ -384,12 +392,11 @@ class SVG_to_SK2_Translator(object):
             dash = []
             if style['stroke-dasharray'] != 'none':
                 try:
-                    code = compile('dash=[' + style['stroke-dasharray'] + ']',
-                                   '<string>', 'exec')
-                    exec code
-                except Exception:
+                    dash = [self.recalc_size(item) for item in re.split(
+                        r'[\s,]+', style['stroke-dasharray'].strip())]
+                except ValueError:
                     dash = []
-            if dash:
+            if dash and stroke_width:
                 sk2_dash = []
                 for item in dash:
                     sk2_dash.append(item / stroke_width)
@@ -418,9 +425,10 @@ class SVG_to_SK2_Translator(object):
                     sk2_style[1] = [stroke_rule, stroke_width, clr, dash,
                                     stroke_linecap, stroke_linejoin,
                                     stroke_miterlimit, 0, 1, []]
-                    if 'grad-trafo' in self.style_opts:
-                        tr = [] + self.style_opts['grad-trafo']
-                        self.style_opts['stroke-grad-trafo'] = tr
+                    for key in ('grad-trafo', 'grad-bbox'):
+                        if key in self.style_opts:
+                            self.style_opts['stroke-' + key] = \
+                                self.style_opts.pop(key)
             else:
                 clr = parse_svg_color(stroke, alpha, self.current_color)
                 if clr:
@@ -490,7 +498,7 @@ class SVG_to_SK2_Translator(object):
                     pos = len(sig)
             if pos:
                 try:
-                    raw_image = Image.open(StringIO(b64decode(link[pos:])))
+                    raw_image = Image.open(BytesIO(b64decode(link[pos:])))
                     raw_image.load()
                     return raw_image
                 except Exception:
@@ -592,6 +600,11 @@ class SVG_to_SK2_Translator(object):
         if svg_obj.attrs.get('display') == 'none':
             return
         try:
+            for name, index in PERCENT_ATTRS.items():
+                val = svg_obj.attrs.get(name, '')
+                if val.endswith('%') and svg_obj.tag in obj_mapping:
+                    svg_obj.attrs[name] = str(
+                        float(val[:-1]) * self.user_space[index] / 100.0)
             if svg_obj.tag == 'defs':
                 self.translate_defs(svg_obj)
             elif svg_obj.tag == 'sodipodi:namedview':
@@ -613,11 +626,13 @@ class SVG_to_SK2_Translator(object):
             elif svg_obj.childs:
                 self.translate_unknown(parent, svg_obj, trafo, style)
         except Exception as e:
-            LOG.warn('Cannot translate <%s> object, tag <%s>',
+            LOG.warning('Cannot translate <%s> object, tag <%s>',
                      repr(svg_obj), svg_obj.tag)
+            events.emit(events.MESSAGES, msgconst.WARNING,
+                        'SVG object <%s> is skipped: %s' % (svg_obj.tag, e))
             if 'id' in svg_obj.attrs:
-                LOG.warn('Object id: %s', svg_obj.attrs['id'])
-            LOG.warn('Error traceback: %s', e)
+                LOG.warning('Object id: %s', svg_obj.attrs['id'])
+            LOG.warning('Error traceback: %s', e)
 
     def translate_defs(self, svg_obj):
         for item in svg_obj.childs:
@@ -735,13 +750,33 @@ class SVG_to_SK2_Translator(object):
         if group.childs:
             parent.childs.append(group)
 
+    def get_gradient_trafo(self, target, obj, trafo):
+        ret = [] + trafo
+        if self.style_opts.get(target + '-grad-bbox'):
+            paths = obj.get_initial_paths()
+            if paths:
+                x0, y0, x1, y1 = libgeom.get_paths_bbox(paths)
+                ret = [] + obj.trafo
+            else:  # text, its outline is known in document coordinates only
+                obj.update()
+                x0, y1, x1, y0 = obj.cache_bbox
+                ret = [] + libgeom.NORMAL_TRAFO
+            if x0 == x1 or y0 == y1:
+                return None
+            ret = libgeom.multiply_trafo(
+                [x1 - x0, 0.0, 0.0, y1 - y0, x0, y0], ret)
+        if target + '-grad-trafo' in self.style_opts:
+            ret = libgeom.multiply_trafo(
+                self.style_opts[target + '-grad-trafo'], ret)
+        return ret
+
     def append_obj(self, parent, svg_obj, obj, trafo, style):
         obj.stroke_trafo = [] + trafo
         if style[0] and style[0][1] == sk2const.FILL_GRADIENT:
-            obj.fill_trafo = [] + trafo
-            if 'fill-grad-trafo' in self.style_opts:
-                tr0 = self.style_opts['fill-grad-trafo']
-                obj.fill_trafo = libgeom.multiply_trafo(tr0, trafo)
+            obj.fill_trafo = self.get_gradient_trafo('fill', obj, trafo)
+            if obj.fill_trafo is None:  # SVG spec: nothing is painted
+                obj.fill_trafo = []
+                obj.style[0] = []
 
         curve = None
         if style[1] and 'stroke-fill' in self.style_opts:
@@ -755,10 +790,9 @@ class SVG_to_SK2_Translator(object):
                 curve = sk2_model.Curve(parent.config, parent, pths,
                                         style=obj_style)
                 obj.style[1] = []
-                curve.fill_trafo = [] + trafo
-                if 'stroke-grad-trafo' in self.style_opts:
-                    tr0 = self.style_opts['stroke-grad-trafo']
-                    curve.fill_trafo = libgeom.multiply_trafo(tr0, trafo)
+                curve.fill_trafo = self.get_gradient_trafo('stroke', obj, trafo)
+                if curve.fill_trafo is None:
+                    curve = None
             except Exception:
                 if 'stroke-fill-color' in self.style_opts:
                     obj.style[1][2] = self.style_opts['stroke-fill-color']
@@ -983,7 +1017,7 @@ class SVG_to_SK2_Translator(object):
             if obj_id in self.id_map:
                 self.translate_obj(parent, self.id_map[obj_id], tr, stl)
             else:
-                LOG.warn('<use> object id %s is not found', obj_id)
+                LOG.warning('<use> object id %s is not found', obj_id)
 
     def translate_text(self, parent, svg_obj, trafo, style):
         cfg = parent.config
@@ -1269,9 +1303,9 @@ class SK2_to_SVG_Translator(object):
 
     def translate_pixmap(self, dest_parent, source_obj):
         surface = source_obj.handler.get_surface(self.sk2_doc.cms)
-        image_stream = StringIO()
+        image_stream = BytesIO()
         surface.write_to_png(image_stream)
-        content = b64encode(image_stream.getvalue())
+        content = b64encode(image_stream.getvalue()).decode('ascii')
         image = svg_utils.create_xmlobj('image')
         w, h = source_obj.get_size()
         trafo = [1.0, 0.0, 0.0, -1.0, 0.0, 0.0]

@@ -23,7 +23,7 @@ from uc2.formats.svg.svg_presenter import SVG_Presenter
 from uc2.utils.fsutils import get_fileptr, upath
 from uc2.utils.mixutils import merge_cnf
 
-SVGZ_HEADER = '\x1f\x8b\x08'
+SVGZ_HEADER = b'\x1f\x8b\x08'
 
 
 def svgz_loader(appdata, filename=None, fileptr=None,
