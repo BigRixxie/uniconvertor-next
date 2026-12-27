@@ -16,6 +16,8 @@ app = Path(sys.argv[1])
 prefix = Path(os.environ['MINGW_PREFIX_WIN'])
 target = app / 'licenses'
 DATABASE = prefix.parent / 'var' / 'lib' / 'pacman' / 'local'
+# Packages without a file with the licence: the same standard text of xz
+STANDARD = {'fftw': 'COPYING.GPLv2', 'liblqr': 'COPYING.LGPLv2.1'}
 SOURCES = 'https://repo.msys2.org/mingw/sources/'
 
 
@@ -40,7 +42,7 @@ packages = {'mingw-w64-ucrt-x86_64-python', 'mingw-w64-ucrt-x86_64-pyinstaller',
             'mingw-w64-ucrt-x86_64-python-reportlab',
             'mingw-w64-ucrt-x86_64-python-pillow',
             'mingw-w64-ucrt-x86_64-python-cairo',
-            'mingw-w64-ucrt-x86_64-gcc-libs', 'mingw-w64-ucrt-x86_64-nsis'}
+            'mingw-w64-ucrt-x86_64-nsis'}
 unknown = []
 for path in sorted(app.rglob('*')):
     if path.suffix.lower() not in ('.dll', '.pyd') or \
@@ -56,6 +58,7 @@ if unknown:
     sys.exit('Origin is not known: %s' % ', '.join(unknown))
 
 lines = []
+missing = []
 for package in sorted(packages):
     info = dict(line.split(':', 1) for line in
                 pacman('-Qi', package).splitlines() if ' : ' in line)
@@ -77,7 +80,15 @@ for package in sorted(packages):
         (target / name).parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(source, target / name)
     if not files:
-        print('No licence file in', package, '-', info['Licenses'])
+        short = package.replace('mingw-w64-ucrt-x86_64-', '')
+        if short not in STANDARD:
+            missing.append('%s (%s)' % (package, info['Licenses']))
+            continue
+        (target / short).mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(prefix / 'share' / 'licenses' / 'xz' / STANDARD[short],
+                        target / short / STANDARD[short])
+if missing:
+    sys.exit('No text of the licence: %s' % ', '.join(missing))
 
 (app / 'THIRD-PARTY.txt').write_text('''Third-party software in this program
 ====================================
