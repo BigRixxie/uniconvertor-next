@@ -1,11 +1,5 @@
-include LICENSE README.txt MANIFEST.in setup.cfg.in
-include src/script/uniconvertor.tmpl
-
-recursive-include utils *.py
-recursive-include utils/packages *.tar.gz
-recursive-include src/uc2/libcairo *.c
-recursive-include src/uc2/libcairo *.h
-recursive-include src/uc2/libimg *.c
-recursive-include src/uc2/libpango *.c
-recursive-include src/uc2/cms *.c
-recursive-include src/uc2/cms *.h
+include LICENSE README.md CHANGELOG.md CONTRIBUTING.md ROADMAP.md
+recursive-include docs *.md *.txt
+recursive-include src/uc2 *.c *.h
+recursive-include tests *
+global-exclude *.py[co] __pycache__
