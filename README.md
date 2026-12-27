@@ -1,84 +1,106 @@
-# UniConvertor 2.0
+# UniConvertor Next
 
-[![Build Status](https://app.travis-ci.com/sk1project/uniconvertor.svg?branch=master)](https://app.travis-ci.com/sk1project/uniconvertor) ![platform](https://img.shields.io/badge/platform-Linux-blue.svg) ![platform](https://img.shields.io/badge/platform-Windows-blue.svg) ![platform](https://img.shields.io/badge/platform-Mac-blue.svg) [![License: AGPL v3](https://img.shields.io/badge/License-AGPL%20v3-blue.svg)](https://www.gnu.org/licenses/agpl-3.0)
+A universal vector graphics converter for Python 3.
 
-<center>
+> **This is an independent fork.** UniConvertor Next is a Python 3 port of
+> [UniConvertor 2.0](https://github.com/sk1-project/uniconvertor) by Ihor E.
+> Novikov and the sK1 Project. It is not made, endorsed or supported by the
+> sK1 Project. Please report problems of this port
+> [here](https://github.com/BigRixxie/uniconvertor-next/issues), not to the
+> original authors.
 
-![UniConvertor 2.0](./docs/images/uc2_0.png "UniConvertor 2.0")
+**Status: alpha.** The conversion engine runs on Python 3.12 and 3.13 without
+any Python 2 code. Its output is compared with files made by the original
+application. See [docs/FORMATS.md](docs/FORMATS.md) for what is verified and
+what is not.
 
-</center>
+## Example
 
-UniConvertor 2.0 is a cross-platform universal vector graphics translator.
-Uses sK1 2.0 model to convert one format to another. 
-
-sK1 Project (https://sk1project.net)
-
-### How to install: 
-
----
-
-* to build package:   `python setup.py build`
-* to install package:   `python setup.py install`
-* to remove installation: `python setup.py uninstall`
-
----
-
-* to create source distribution:   `python setup.py sdist`
-
----
-
-* to create binary RPM distribution:  `python setup.py bdist_rpm`
-* to create binary DEB distribution:  `python setup.py bdist_deb`
-
----
-
-* help on available distribution formats: `python setup.py bdist --help-formats`
-
----
-
-
-## DETAILS
-
-If you wish testing UniConvertor 2.0 you have two installation ways. 
-First option is a distutils install with commands:
-```
-python setup.py build
-python setup.py install
+```sh
+uniconvertor drawing.svg drawing.pdf
+uniconvertor drawing.svg drawing.fig
+uniconvertor --format=PDF "clipart/*.svg" clipart_pdf/
 ```
 
-But this way is not recommended. The most preferred option is a package 
-installation (deb or rpm). You can create package using command:
-```
-python setup.py bdist_deb (for Ubuntu|Mint|Debian etc.)
-python setup.py bdist_rpm (for Fedora|OpenSuse|Mageia etc.)
+Vector objects stay vector objects: Bezier curves, colors, gradients and
+transparency are converted, not rasterized. All options are described in
+[docs/CLI.md](docs/CLI.md).
+
+## Installation (Linux)
+
+There are no published packages yet, so UniConvertor Next is built from source.
+You need Python 3.12 or newer, a C compiler and four libraries.
+
+Debian 12, Ubuntu 24.04 and newer:
+
+```sh
+sudo apt install build-essential pkg-config python3-dev python3-venv \
+    libcairo2-dev libpango1.0-dev liblcms2-dev libmagickwand-dev
 ```
 
-By installing the package you have full control over all the installed files 
-and can easily remove them from the system (it's important for application
-preview).
+Fedora (package names are not tested):
 
-### Dependencies
-
-Please note that application uses Python 2.x version. So Python interpreter
-and python based dependencies should be for 2.x, but not 3.x
-
-For successful build either distutils or deb|rpm package you need installing
-some development packages. We describe dev-packages for Ubuntu|Debian, but for
-other distros they have similar names. So, you need:
-```
-git
-curl
-libcairo2-dev
-liblcms2-dev
-libmagickwand-dev
-libpango1.0-dev
-python-dev
-python-cairo-dev
+```sh
+sudo dnf install gcc pkgconf python3-devel cairo-devel pango-devel \
+    lcms2-devel ImageMagick-devel
 ```
 
-To run application you need installing also:
+Then:
+
+```sh
+git clone https://github.com/BigRixxie/uniconvertor-next
+cd uniconvertor-next
+python3 -m venv .venv
+.venv/bin/pip install .
+.venv/bin/uniconvertor --parts
 ```
-python-pil 
-python-reportlab
-python-cairo
+
+Debian 12 has Python 3.11, so a newer Python is needed there.
+Windows and macOS are not supported yet, see [ROADMAP.md](ROADMAP.md).
+
+## Python API
+
+The package is still called `uc2`, as in the original:
+
+```python
+import uc2
+from uc2.formats import get_loader, get_saver
+
+app = uc2.uc2_init()
+app.init_mngrs()  # color management
+
+doc = get_loader('drawing.svg')(app.appdata, 'drawing.svg')
+get_saver('drawing.pdf')(doc, 'drawing.pdf')
+doc.close()
 ```
+
+## Differences from UniConvertor 2.0
+
+- Documents cannot run code. The original executed the content of SK, SK1,
+  SK2 and SKP files and SVG transformations as Python code.
+- Bugs of the original are fixed where a conversion lost data, for example SVG
+  gradients in the default `objectBoundingBox` mode were painted with one color.
+- `cdrz` (ZIP based CDR of CorelDRAW X4 and newer) and `pdxf` modules are
+  removed. They could not be imported in the original either.
+
+The full list is in [CHANGELOG.md](CHANGELOG.md).
+
+## License
+
+GNU Affero General Public License, version 3 or later, see [LICENSE](LICENSE).
+
+Copyright (C) Ihor E. Novikov, Maxim S. Barabash and contributors of the sK1
+Project. The years are in the headers of the source files.
+Changes of the Python 3 port: contributors of UniConvertor Next.
+
+UniConvertor Next uses these libraries, which are not a part of this
+repository:
+
+| Library | License |
+| --- | --- |
+| [cairo](https://cairographics.org), [pycairo](https://github.com/pygobject/pycairo) | LGPL-2.1 or MPL-1.1 |
+| [Pango](https://pango.org), [GLib](https://gitlab.gnome.org/GNOME/glib) | LGPL-2.1 or later |
+| [Little CMS 2](https://www.littlecms.com) | MIT |
+| [ImageMagick](https://imagemagick.org) | ImageMagick License |
+| [Pillow](https://python-pillow.org) | MIT-CMU |
+| [ReportLab](https://www.reportlab.com) | BSD |
