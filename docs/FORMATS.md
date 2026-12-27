@@ -20,14 +20,15 @@ is supported.
 | SK1, SK | Verified | Verified | Pictures: export is verified, import is not compared, because the original hangs on its own files |
 | PDF | Not supported | Verified | Text is exported as curves |
 | FIG | Verified | Verified | Text is verified for export only |
-| CMX, CCX | Verified | Verified | Verified with files made by UniConvertor, not by CorelDRAW. No pictures |
-| CDR | Untested | Limited | Export writes CMX data, as the original does. CorelDRAW files were not available. In the original, import of CDR ignores ellipses, polygons, pictures and text |
+| CMX, CCX | Verified | Verified | Verified with files made by UniConvertor, not by CorelDRAW. No pictures. 32-bit CMX is refused with an error |
+| CDR X5, X6 | Limited | - | Checked with one CorelDRAW file of each version, by comparison with the preview which CorelDRAW saves in the file. Rectangles, ellipses, curves, 24 bit pictures (checked in X6), plain fills and outlines. Skipped with a warning in the log: text, polygons, lenses and transparency, rounded corners. Gradient fills are lost |
+| CDR 6 to X4 | Untested | Limited | No sample files. The importer of 6 to X3 is that of the original. Export writes CMX data, as the original does |
 | CGM | Verified | Verified | Verified with files made by UniConvertor. No pictures |
 | PLT | Verified | Verified | Contours only, the format has no fills |
 | DST | Verified | Verified | Embroidery. Contours only |
-| WMF | Limited | Not supported | Verified with one hand made file: shapes and text |
-| XAR | Untested | Not supported | |
-| PES | Untested | Not supported | |
+| WMF | Verified | Not supported | 6 of 7 checked files of other applications look right, the seventh needs a font with Chinese characters. Text, bitmaps and saved state work, in the original they are lost |
+| XAR | Limited | Not supported | 5 drawings of Xara Xtreme give the same picture as the original, except letter spacing. Conical, diamond, 3 and 4 color and fractal fills are lost, as in the original |
+| PES | Verified | Not supported | Checked with 4 designs and 5 empty files, PES versions 1 to 7 |
 
 ## Bitmaps
 
@@ -49,5 +50,5 @@ original writes wrong colors to it.
 
 ## Not supported
 
-CDR of CorelDRAW X4 and newer (ZIP based), AI, EPS, EMF, PDF import, VSD, ODG.
+CDR of CorelDRAW X7 and newer, encrypted CDR, 32-bit CMX, AI, EPS, EMF, PDF import, VSD, ODG.
 UniConvertor prints an error for them.

@@ -80,8 +80,10 @@ doc.close()
   SK2 and SKP files and SVG transformations as Python code.
 - Bugs of the original are fixed where a conversion lost data, for example SVG
   gradients in the default `objectBoundingBox` mode were painted with one color.
-- `cdrz` (ZIP based CDR of CorelDRAW X4 and newer) and `pdxf` modules are
-  removed. They could not be imported in the original either.
+- CDR files of CorelDRAW X5 and X6 can be opened, with the limits listed in
+  [docs/FORMATS.md](docs/FORMATS.md).
+- `cdrz` and `pdxf` modules are removed. They could not be imported in the
+  original either.
 
 The full list is in [CHANGELOG.md](CHANGELOG.md).
 

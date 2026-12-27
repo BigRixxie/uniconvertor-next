@@ -14,18 +14,30 @@ UniConvertor 2.0rc5.
 - Bulk conversion returns exit code 1 if any file fails. It was always 0.
 - An incomplete output file is removed when a conversion fails.
 - Skipped SVG objects are reported with `--verbose`.
+- 32-bit CMX is refused with an error. The original wrote an empty picture.
+
+### Added
+
+- CDR import: ZIP based files of CorelDRAW X5 and X6 (X4 is accepted, but not
+  tested), ellipses, pictures (X4 and newer), styles of objects.
+- WMF import: bitmaps of `DibStretchBlt` and `DibBitBlt` records.
 
 ### Security
 
 - SK, SK1, SK2 and SKP files and SVG transformations are parsed. The original
   executed them as Python code, so a document could run any command.
-- Truncated FIG files do not cause an endless loop.
-- Wrong sizes inside of CMX, CCX and CDR files do not allocate gigabytes.
+- Truncated FIG and CDR files do not cause an endless loop.
+- Wrong sizes inside of CMX, CCX, CDR and XAR files do not allocate gigabytes.
 
 ### Fixed (bugs of the original)
 
 - SVG: gradients in `objectBoundingBox` mode, which is the default one.
 - SVG: `stroke-dasharray` separated with spaces, sizes in percent.
+- WMF: `TextOut` text was lost, `ExtTextOut` text could be read from a wrong
+  place, saved state was never restored, colors of palette bitmaps shifted,
+  files without a placeable header were stretched to A4.
+- XAR: conversion of gradients to SVG, gradients with RGB and CMYK colors to
+  PDF.
 - FIG: conversion of files with text to SVG.
 - SKP: conversion to other palette formats.
 - CPL: spot colors. JCW: conversion of colors, names with padding.
@@ -35,4 +47,5 @@ UniConvertor 2.0rc5.
 
 ### Removed
 
-- `pdxf` and `cdrz` modules, which could not be imported in the original.
+- `pdxf` and `cdrz` modules, which could not be imported in the original. Files
+  which `cdrz` was meant for are opened by `cdr`.
