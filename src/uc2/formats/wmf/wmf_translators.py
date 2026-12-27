@@ -46,7 +46,7 @@ SK2_FILL_RULE = {
 
 
 class DC_Data(object):
-    style = [[], [], [], []]
+    style = None
     curpoint = [0.0, 0.0]
     trafo = [1.0, 0.0, 0.0, 1.0, 0.0, 0.0]
     opacity = True
@@ -59,6 +59,9 @@ class DC_Data(object):
     text_rtl = False
     # (fontface, size, bold,italic,underline,strikeout, rotate, charset)
     font = ('Sans', 12, False, False, False, False, 0.0, 'cp1252')
+
+    def __init__(self):
+        self.style = [[], [], [], []]
 
 
 class WMF_to_SK2_Translator(object):
@@ -113,6 +116,16 @@ class WMF_to_SK2_Translator(object):
                 LOG.warning('Incorrect WMF header checksum!')
 
             header = self.wmf_mt.childs[0]
+        else:
+            # The page size is unknown, but not the proportions
+            for record in header.childs:
+                if record.func == wmf_const.META_SETWINDOWEXT:
+                    h, w = [abs(val) for val in
+                            get_data('<hh', record.chunk[6:10])]
+                    if w and h:
+                        scale = min(right / w, bottom / h)
+                        right, bottom = w * scale, h * scale
+                    break
 
         self.inch = inch
         self.bbox = (left, top, right, bottom)
@@ -143,6 +156,8 @@ class WMF_to_SK2_Translator(object):
             wmf_const.META_CREATEFONTINDIRECT: self.tr_create_font_in,
             wmf_const.META_DIBCREATEPATTERNBRUSH: self.tr_dibcreate_pat_brush,
             wmf_const.META_STRETCHDIB: self.tr_stretch_dib,
+            wmf_const.META_DIBSTRETCHBLT: self.tr_dib_stretch_blt,
+            wmf_const.META_DIBBITBLT: self.tr_dib_bitblt,
             # ---------
             wmf_const.META_CREATEPALETTE: self.tr_create_noop,
             wmf_const.META_CREATEPATTERNBRUSH: self.tr_create_noop,
@@ -222,6 +237,10 @@ class WMF_to_SK2_Translator(object):
 
     def get_encoding(self):
         return self.dc.font[-1]
+
+    def decode_text(self, data):
+        # Some files count trailing zeros as a part of the text
+        return data.decode(self.get_encoding()).replace('\x00', '')
 
     def get_text_style(self):
         sk2_style = [[], [], [], []]
@@ -306,13 +325,16 @@ class WMF_to_SK2_Translator(object):
         if mode in SK2_FILL_RULE:
             self.dc.fill_rule = SK2_FILL_RULE[mode]
 
-    def tr_save_dc(self):
+    def tr_save_dc(self, _chunk=b''):
         self.dcstack.append(deepcopy(self.dc))
 
-    def tr_restore_dc(self):
-        if self.dcstack:
-            self.dc = self.dcstack[-1]
-            self.dcstack = self.dcstack[:-1]
+    def tr_restore_dc(self, chunk=b'\xff\xff'):
+        # Negative number is relative to the current state
+        index = get_data('<h', chunk[:2])[0]
+        index = index - 1 if index > 0 else len(self.dcstack) + index
+        if 0 <= index < len(self.dcstack):
+            self.dc = self.dcstack[index]
+            self.dcstack = self.dcstack[:index]
 
     def tr_set_bg_mode(self, chunk):
         mode = get_data('<h', chunk[:2])[0]
@@ -627,10 +649,10 @@ class WMF_to_SK2_Translator(object):
     def tr_textout(self, chunk):
         length = get_data('<h', chunk[:2])[0]
 
-        encoding = self.get_encoding()
-        txt = chunk[8:8 + length].decode(encoding)
+        txt = self.decode_text(chunk[2:2 + length])
         txt_length = len(txt)
-        y, x, = get_data('<hhhh', chunk[8 + length:16 + length])
+        pos = 2 + length + length % 2
+        y, x = get_data('<hh', chunk[pos:pos + 4])
         p = apply_trafo_to_point([x, y], self.get_trafo())
 
         cfg = self.layer.config
@@ -665,9 +687,10 @@ class WMF_to_SK2_Translator(object):
             dl += 1
         p = apply_trafo_to_point([x, y], self.get_trafo())
 
-        encoding = self.get_encoding()
-        pos = 16 if not len(chunk) - 8 == length else 8
-        txt = chunk[pos:pos + length - dl].decode(encoding)
+        # Rectangle precedes the text if it is opaque or clips the text
+        options = get_data('<H', chunk[6:8])[0]
+        pos = 16 if options & 0x0006 else 8
+        txt = self.decode_text(chunk[pos:pos + length - dl])
         txt_length = len(txt)
 
         cfg = self.layer.config
@@ -708,9 +731,26 @@ class WMF_to_SK2_Translator(object):
 
     def tr_stretch_dib(self, chunk):
         src_h, src_w, = get_data('<hh', chunk[6:10])
-        dst_h, dst_w, dst_y, dst_x = get_data('<hhhh', chunk[14:22])
-        imagestr = utils.dib_to_bmp(chunk[22:])
+        dst = get_data('<hhhh', chunk[14:22])
+        self.add_dib(chunk[22:], src_w, src_h, *dst)
 
+    def tr_dib_stretch_blt(self, chunk):
+        if len(chunk) <= 22:  # there is no bitmap in the record
+            return
+        src_h, src_w, = get_data('<hh', chunk[4:8])
+        dst = get_data('<hhhh', chunk[12:20])
+        self.add_dib(chunk[20:], src_w, src_h, *dst)
+
+    def tr_dib_bitblt(self, chunk):
+        if len(chunk) <= 18:  # there is no bitmap in the record
+            return
+        dst = get_data('<hhhh', chunk[8:16])
+        self.add_dib(chunk[16:], dst[1], dst[0], *dst)
+
+    def add_dib(self, dib, src_w, src_h, dst_h, dst_w, dst_y, dst_x):
+        if not src_w or not src_h:
+            return
+        imagestr = utils.dib_to_bmp(dib)
         tr = self.get_trafo()
         p0 = apply_trafo_to_point([dst_x, dst_y], tr)
         p1 = apply_trafo_to_point([dst_w + dst_x, dst_h + dst_y], tr)

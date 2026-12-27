@@ -213,10 +213,12 @@ def dib_to_bmp(dib):
     else:
         bitsperpixel = struct.unpack('<h', dib[14:16])[0]
         colorsnum = struct.unpack('<I', dib[32:36])[0]
-        if bitsperpixel > 8:
-            offset += colorsnum * 3
+        if colorsnum or bitsperpixel > 8:
+            offset += colorsnum * 4
         else:
-            offset += math.pow(2, bitsperpixel) * 3
+            offset += math.pow(2, bitsperpixel) * 4
+        if dib_header_size == 40 and dib[16:20] == b'\x03\x00\x00\x00':
+            offset += 12  # BI_BITFIELDS color masks
     offset = math.ceil(offset / 4.0) * 4
 
     pixel_offset = struct.pack('<I', int(14 + offset))
