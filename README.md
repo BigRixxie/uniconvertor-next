@@ -26,7 +26,9 @@ Vector objects stay vector objects: Bezier curves, colors, gradients and
 transparency are converted, not rasterized. All options are described in
 [docs/CLI.md](docs/CLI.md).
 
-## Installation (Linux)
+## Installation
+
+### Linux
 
 There are no published packages yet, so UniConvertor Next is built from source.
 You need Python 3.12 or newer, a C compiler and four libraries.
@@ -56,7 +58,26 @@ python3 -m venv .venv
 ```
 
 Debian 12 has Python 3.11, so a newer Python is needed there.
-Windows and macOS are not supported yet, see [ROADMAP.md](ROADMAP.md).
+
+### Windows
+
+Tests pass with Python of [MSYS2](https://www.msys2.org), not with Python from
+python.org. In the "UCRT64" terminal of MSYS2:
+
+```sh
+P=mingw-w64-ucrt-x86_64
+pacman -S git $P-gcc $P-pkgconf $P-cairo $P-pango $P-lcms2 $P-imagemagick \
+    $P-python $P-python-pip $P-python-build $P-python-setuptools \
+    $P-python-cairo $P-python-pillow $P-python-reportlab
+git clone https://github.com/BigRixxie/uniconvertor-next
+cd uniconvertor-next
+python -m build --wheel --no-isolation
+python -m pip install --break-system-packages --no-deps dist/*.whl
+uniconvertor --parts
+```
+
+There is no installer yet, see [ROADMAP.md](ROADMAP.md). macOS has not been
+tested yet.
 
 ## Python API
 

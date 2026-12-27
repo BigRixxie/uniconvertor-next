@@ -7,7 +7,7 @@ What is done and verified is listed in [docs/FORMATS.md](docs/FORMATS.md).
 1. Check CDR import with real CorelDRAW files, versions 6 to X4. Freely
    licensed samples are needed.
 2. Tests of XPM, PSD and XCF import.
-3. Run CI on GitHub for the first time and fix what it finds.
+3. The first CI run on macOS.
 
 ## Later
 
@@ -20,6 +20,7 @@ What is done and verified is listed in [docs/FORMATS.md](docs/FORMATS.md).
 - SVG import: patterns, masks, inherited gradient attributes, sizes in percent
   for circle radius.
 - Binary wheels for Linux with bundled libraries (`auditwheel`).
-- Windows and macOS: builds of the C extensions, CI, installers.
+- Windows: an installer, and a build for Python from python.org. Only Python of
+  MSYS2 is tested.
 - Optional graphical interface with drag and drop and batch conversion, after
   the engine is stable.
