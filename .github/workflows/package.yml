@@ -12,11 +12,15 @@ jobs:
   source:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
+    outputs:
+      version: ${{ steps.archive.outputs.version }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803  # v6
       - name: Archive
+        id: archive
         run: |
           version=$(sed -n "s/^VERSION = '\(.*\)'/\1/p" src/uc2/uc2const.py)
+          echo "version=$version" >>"$GITHUB_OUTPUT"
           name=uniconvertor-next-$version
           mkdir out
           git archive --format=tar --prefix="$name/" HEAD |
@@ -137,3 +141,15 @@ jobs:
           name: release-files
           path: out/*
           if-no-files-found: error
+
+  # tests the final files and their checksums, after the tests above
+  package-smoke-test:
+    needs: [source, release-files]
+    permissions:
+      contents: read
+    uses: BigRixxie/package-smoke-test/.github/workflows/test-packages.yml@520db8d07bab5ec858bd7584f317def6be2a7dc0  # v0.1.0
+    with:
+      config: packaging/package-smoke-test.yml
+      artifact: release-files
+      artifact-path: out
+      vars: VERSION=${{ needs.source.outputs.version }}

@@ -1,0 +1,80 @@
+# Used by the last job of .github/workflows/package.yml. All keys:
+# https://github.com/BigRixxie/package-smoke-test/blob/v0.1.0/docs/configuration.md
+version: 1
+packages:
+  - name: ubuntu24.04
+    type: deb
+    image: ubuntu:24.04
+    artifact: ../out/uniconvertor-next-${VERSION}-ubuntu24.04-amd64.deb
+    checksums: ../out/SHA256SUMS
+    executable: uniconvertor
+    expected_version: ${VERSION}
+    version_args: [--parts]
+    tests: &linux
+      - &pdf
+        name: SVG to PDF
+        args: [shapes.svg, shapes.pdf]
+        inputs: [../tests/data/shapes.svg]
+        creates: [shapes.pdf]
+      - name: SVG to FIG, content of the file
+        executable: /bin/sh
+        args: [-c, "uniconvertor shapes.svg shapes.fig && cat shapes.fig"]
+        inputs: [../tests/data/shapes.svg]
+        output_contains: "#FIG 3.2"
+      - &missing
+        name: missing input is an error
+        args: [absent.svg, absent.pdf]
+        exit_code: 1
+
+  - name: ubuntu26.04
+    type: deb
+    image: ubuntu:26.04
+    artifact: ../out/uniconvertor-next-${VERSION}-ubuntu26.04-amd64.deb
+    checksums: ../out/SHA256SUMS
+    executable: uniconvertor
+    expected_version: ${VERSION}
+    version_args: [--parts]
+    tests: *linux
+
+  - name: debian13
+    type: deb
+    image: debian:13
+    artifact: ../out/uniconvertor-next-${VERSION}-debian13-amd64.deb
+    checksums: ../out/SHA256SUMS
+    executable: uniconvertor
+    expected_version: ${VERSION}
+    version_args: [--parts]
+    tests: *linux
+
+  - name: windows-setup
+    type: nsis
+    artifact: ../out/uniconvertor-next-${VERSION}-windows-x64-setup.exe
+    checksums: ../out/SHA256SUMS
+    executable: uniconvertor.exe
+    expected_version: ${VERSION}
+    version_args: [--parts]
+    package_version: ${VERSION}
+    files: [LICENSE.txt, THIRD-PARTY.txt, README.txt, licenses]
+    on_path: [uniconvertor]
+    shortcuts: [UniConvertor Next]
+    tests:
+      - *pdf
+      - name: SVG to FIG, content of the file
+        executable: '%SystemRoot%\System32\cmd.exe'
+        args: [/c, "uniconvertor shapes.svg shapes.fig && type shapes.fig"]
+        inputs: [../tests/data/shapes.svg]
+        output_contains: "#FIG 3.2"
+      - *missing
+    uninstall: &settings
+      # settings of the user stay
+      keep: ['%USERPROFILE%\.config\uc2']
+
+  - name: windows-portable
+    type: zip
+    artifact: ../out/uniconvertor-next-${VERSION}-windows-x64-portable.zip
+    checksums: ../out/SHA256SUMS
+    executable: uniconvertor-next-${VERSION}-windows-x64/uniconvertor.exe
+    expected_version: ${VERSION}
+    version_args: [--parts]
+    tests: [*pdf, *missing]
+    uninstall: *settings
